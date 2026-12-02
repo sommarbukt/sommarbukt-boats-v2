@@ -115,3 +115,13 @@ export function rowToRental(row: any, checkoutDamages: Damage[], checkinDamages:
     signaturePath: row.signature_path ?? "",
   };
 }
+
+/** A rental row loaded with its damages embedded (`select("*, damages(*)")`), split by phase. */
+export function rowWithDamagesToRental({ damages, ...row }: any): Rental {
+  const checkout: Damage[] = [];
+  const checkin: Damage[] = [];
+  for (const d of damages ?? []) {
+    (d.phase === "checkin" ? checkin : checkout).push(rowToDamage(d));
+  }
+  return rowToRental(row, checkout, checkin);
+}

@@ -13,6 +13,10 @@ import Checkbox from "@/components/ui/checkbox";
 import DamageReport from "@/components/damage-report";
 import { ArrowLeft, ArrowRight, CheckCircle, Check, Download, Send } from "lucide-react";
 
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Only the fields this wizard edits; everything else always comes fresh from the database.
+const DRAFT_FIELDS = ["checkinDamages", "checkinFuel", "depositReturned", "depositDeduction"] as const;
+
 export default function ReturnWizard() {
   const router = useRouter();
   const params = useParams();
@@ -21,12 +25,23 @@ export default function ReturnWizard() {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const draftKey = `return-draft-${params.id}`;
 
   useEffect(() => {
     (async () => {
       try {
         const r = await getRental(params.id as string);
         if (!r || r.status !== "active") { router.push("/"); return; }
+        // Restore unfinished return input, e.g. after Android killed the tab while the camera was open.
+        try {
+          const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
+          if (d && Date.now() - d.savedAt < DRAFT_MAX_AGE_MS) {
+            setRental({ ...r, ...d.input });
+            setStep(d.step);
+            return;
+          }
+        } catch {}
         setRental(r);
       } catch (error) {
         alert(getErrorMessage(error));
@@ -42,6 +57,18 @@ export default function ReturnWizard() {
   }, [rental?.boatId]);
   useEffect(() => { refreshBoatDamages(); }, [refreshBoatDamages]);
 
+  useEffect(() => {
+    if (!rental) return;
+    try {
+      if (step >= 2) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify({
+        savedAt: Date.now(),
+        step,
+        input: Object.fromEntries(DRAFT_FIELDS.map(k => [k, rental[k]])),
+      }));
+    } catch {}
+  }, [rental, step, draftKey]);
+
   if (!rental) return null;
 
   const update = (patch: Partial<Rental>) => setRental(prev => prev ? { ...prev, ...patch } : prev);
@@ -55,16 +82,24 @@ export default function ReturnWizard() {
   };
 
   const complete = async () => {
+    if (saving) return;
+    setSaving(true);
+    let saved = false;
     try {
-      const updated = { ...rental, status: "completed" as const, actualReturn: new Date().toISOString() };
-      const doc = await generateReturnPDF(updated);
-      const blob = doc.output("blob");
+      const updated = { ...rental, status: "completed" as const, actualReturn: rental.actualReturn || new Date().toISOString() };
+      // Save first: the PDF re-downloads every photo, and a network drop there must not lose the return.
       await saveRental(updated);
+      saved = true;
       setRental(updated);
-      setPdfBlob(blob);
+      const doc = await generateReturnPDF(updated);
+      setPdfBlob(doc.output("blob"));
       setStep(2);
     } catch (error) {
-      alert(getErrorMessage(error));
+      alert(saved
+        ? `The return is saved, but the PDF could not be created: ${getErrorMessage(error)} Tap "Complete Return" again to retry.`
+        : getErrorMessage(error));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -97,10 +132,10 @@ export default function ReturnWizard() {
       if (res.ok) setSent(true);
       else {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Email could not be sent.");
+        throw new Error(data?.error || (res.status === 413 ? "The PDF is too large to email." : "Email could not be sent."));
       }
     } catch (error) {
-      alert(getErrorMessage(error));
+      alert(`${getErrorMessage(error)} You can still download the PDF and share it manually.`);
     } finally {
       setSending(false);
     }
@@ -211,8 +246,8 @@ export default function ReturnWizard() {
                 Next <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
-              <Button size="lg" onClick={complete} disabled={!canNext()} className="flex-1 w-auto">
-                Complete Return <Check className="w-4 h-4 ml-2" />
+              <Button size="lg" onClick={complete} disabled={!canNext() || saving} className="flex-1 w-auto">
+                {saving ? "Saving…" : <>Complete Return <Check className="w-4 h-4 ml-2" /></>}
               </Button>
             )}
           </div>

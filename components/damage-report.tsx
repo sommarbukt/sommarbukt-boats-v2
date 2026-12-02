@@ -7,6 +7,7 @@ import Button from "@/components/ui/button";
 import StoredImg from "@/components/stored-img";
 import { uploadDataUrl } from "@/lib/upload";
 import { markDamageRepaired } from "@/lib/storage";
+import { getErrorMessage } from "@/lib/utils";
 
 export type { Damage };
 
@@ -90,6 +91,7 @@ function ViewPanel({
 export default function DamageReport({ existingDamages, boatId, damages, onChange, onRepaired }: Props) {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const handleImageTap = useCallback(
     (view: Damage["view"], e: React.MouseEvent<HTMLDivElement>) => {
@@ -195,19 +197,28 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                   )}
                   <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 transition cursor-pointer">
                     <Camera className="w-4 h-4" />
-                    Take photo
+                    {uploading ? "Uploading…" : "Take photo"}
                     <input
                       type="file"
                       accept="image/*"
                       capture="environment"
                       className="hidden"
+                      disabled={uploading}
                       onChange={async (e) => {
-                        const file = e.target.files?.[0];
+                        const input = e.target;
+                        const file = input.files?.[0];
                         if (!file) return;
-                        const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-                        const path = await uploadDataUrl(dataUrl, "damage-photos", `${boatId}/${sheet.damageId}/${crypto.randomUUID()}.jpg`);
-                        setSheet((prev) => (prev ? { ...prev, photos: [...prev.photos, path] } : null));
-                        e.target.value = "";
+                        setUploading(true);
+                        try {
+                          const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
+                          const path = await uploadDataUrl(dataUrl, "damage-photos", `${boatId}/${sheet.damageId}/${crypto.randomUUID()}.jpg`);
+                          setSheet((prev) => (prev ? { ...prev, photos: [...prev.photos, path] } : null));
+                        } catch (err) {
+                          alert(`Photo upload failed: ${getErrorMessage(err)} Please try again.`);
+                        } finally {
+                          setUploading(false);
+                          input.value = "";
+                        }
                       }}
                     />
                   </label>
@@ -230,9 +241,9 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                 <Button
                   size="lg"
                   onClick={saveDamage}
-                  disabled={sheet.photos.length === 0 && !sheet.desc.trim()}
+                  disabled={uploading || (sheet.photos.length === 0 && !sheet.desc.trim())}
                 >
-                  Save damage
+                  {uploading ? "Waiting for photo…" : "Save damage"}
                 </Button>
               </>
             ) : sheet.damage ? (
@@ -268,7 +279,12 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                     onClick={async () => {
                       if (!sheet.damage) return;
                       if (!confirm("Mark this damage as repaired? It will stop showing on new rentals.")) return;
-                      await markDamageRepaired(sheet.damage.id);
+                      try {
+                        await markDamageRepaired(sheet.damage.id);
+                      } catch (err) {
+                        alert(getErrorMessage(err));
+                        return;
+                      }
                       setSheet(null);
                       onRepaired?.(sheet.damage.id);
                     }}

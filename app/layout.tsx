@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import LegacyCleanup from "@/components/legacy-cleanup";
 
 export const metadata: Metadata = {
   title: "Sommarbukt Boats",
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
       <body className="bg-white text-gray-900 min-h-screen">
+        <LegacyCleanup />
         <div className="max-w-3xl mx-auto px-4 pb-20">{children}</div>
       </body>
     </html>

@@ -3,8 +3,11 @@ import nodemailer from "nodemailer";
 import { isValidEmail } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 
+// Vercel rejects request bodies over 4.5 MB before this route runs, so stay below that.
 const MAX_HTML_LENGTH = 20_000;
-const MAX_PDF_BASE64_LENGTH = 8_000_000;
+const MAX_PDF_BASE64_LENGTH = 4_000_000;
+
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,8 +40,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Email content is invalid or too large." }, { status: 400 });
     }
 
-    if (!attachment || !/^[A-Za-z0-9+/=]+$/.test(attachment) || attachment.length > MAX_PDF_BASE64_LENGTH) {
-      return NextResponse.json({ error: "PDF attachment is invalid or too large." }, { status: 400 });
+    if (attachment.length > MAX_PDF_BASE64_LENGTH) {
+      return NextResponse.json({ error: PDF_TOO_LARGE }, { status: 413 });
+    }
+    if (!attachment || !/^[A-Za-z0-9+/=]+$/.test(attachment)) {
+      return NextResponse.json({ error: "PDF attachment is invalid." }, { status: 400 });
     }
 
     const safeFilename = sanitizePdfFilename(pdfFilename);
@@ -58,6 +64,10 @@ export async function POST(req: NextRequest) {
       secure: port === 465,
       auth: { user: smtpUser, pass: smtpPass },
       requireTLS: port === 587,
+      // Fail fast instead of nodemailer's multi-minute defaults, so the button doesn't hang.
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
     });
 
     await transporter.sendMail({
@@ -78,6 +88,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Email could not be sent." }, { status: 500 });
   }
 }
+
+const PDF_TOO_LARGE = "The PDF is too large to email (too many photos). Please download it and send it manually.";
 
 function sanitizePdfFilename(value: unknown) {
   const fallback = "sommarbukt-rental.pdf";

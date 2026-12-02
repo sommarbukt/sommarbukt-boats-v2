@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rowToBoat, rowToDamage, damageToRow, rowToRental, rentalToRow } from "./mappers";
+import { rowToBoat, rowToDamage, damageToRow, rowToRental, rentalToRow, rowWithDamagesToRental } from "./mappers";
 import type { Rental, Damage } from "./types";
 
 describe("rowToBoat", () => {
@@ -80,5 +80,16 @@ describe("rental <-> row", () => {
     const rebuilt = rowToRental(row, [d], []);
     expect(rebuilt.checkoutDamages).toEqual([d]);
     expect(rebuilt.checkinDamages).toEqual([]);
+  });
+  it("rowWithDamagesToRental splits embedded damages by phase", () => {
+    const out: Damage = { id: "d1", view: "bb", px: 1, py: 2, photoPaths: [], desc: "", date: 1, repairedAt: null };
+    const back: Damage = { ...out, id: "d2" };
+    const row = {
+      ...rentalToRow(rental),
+      damages: [damageToRow(out, "r1", "b1", "checkout"), damageToRow(back, "r1", "b1", "checkin")],
+    };
+    const rebuilt = rowWithDamagesToRental(row);
+    expect(rebuilt).toEqual({ ...rental, checkoutDamages: [out], checkinDamages: [back] });
+    expect(rowWithDamagesToRental({ ...rentalToRow(rental), damages: null })).toEqual(rental);
   });
 });

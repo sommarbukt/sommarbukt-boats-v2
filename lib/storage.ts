@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { rowToBoat, rowToDamage, damageToRow, rowToRental, rentalToRow } from "@/lib/mappers";
+import { rowToBoat, rowToDamage, damageToRow, rowWithDamagesToRental, rentalToRow } from "@/lib/mappers";
 import { deletePaths } from "@/lib/upload";
 import type { Boat, Damage, Rental } from "./types";
 
@@ -24,41 +24,27 @@ export async function getBoatDamages(boatId: string): Promise<Damage[]> {
   return (data ?? []).map(rowToDamage);
 }
 
-async function damagesForRental(rentalId: string): Promise<{ checkout: Damage[]; checkin: Damage[] }> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from("damages")
-    .select("*")
-    .eq("rental_id", rentalId)
-    .order("created_at");
-  if (error) throw new Error(`Could not load damages: ${error.message}`);
-  const checkout: Damage[] = [];
-  const checkin: Damage[] = [];
-  for (const row of data ?? []) {
-    (row.phase === "checkin" ? checkin : checkout).push(rowToDamage(row));
-  }
-  return { checkout, checkin };
-}
-
 export async function getRentals(): Promise<Rental[]> {
   const supabase = createClient();
-  const { data, error } = await supabase.from("rentals").select("*").order("created_at", { ascending: false });
+  const { data, error } = await supabase
+    .from("rentals")
+    .select("*, damages(*)")
+    .order("created_at", { ascending: false })
+    .order("created_at", { referencedTable: "damages" });
   if (error) throw new Error(`Could not load rentals: ${error.message}`);
-  const rentals: Rental[] = [];
-  for (const row of data ?? []) {
-    const { checkout, checkin } = await damagesForRental(row.id);
-    rentals.push(rowToRental(row, checkout, checkin));
-  }
-  return rentals;
+  return (data ?? []).map(rowWithDamagesToRental);
 }
 
 export async function getRental(id: string): Promise<Rental | undefined> {
   const supabase = createClient();
-  const { data, error } = await supabase.from("rentals").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase
+    .from("rentals")
+    .select("*, damages(*)")
+    .eq("id", id)
+    .order("created_at", { referencedTable: "damages" })
+    .maybeSingle();
   if (error) throw new Error(`Could not load rental: ${error.message}`);
-  if (!data) return undefined;
-  const { checkout, checkin } = await damagesForRental(data.id);
-  return rowToRental(data, checkout, checkin);
+  return data ? rowWithDamagesToRental(data) : undefined;
 }
 
 /**

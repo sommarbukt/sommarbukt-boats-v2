@@ -27,7 +27,8 @@ const STEPS = [
   { title: "Signature", icon: FileSignature },
   { title: "Done", icon: Check },
 ];
-
+const DRAFT_KEY = "rental-draft";
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export default function RentalWizard() {
   const router = useRouter();
@@ -38,12 +39,45 @@ export default function RentalWizard() {
   const [sent, setSent] = useState(false);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [restored, setRestored] = useState(false);
+
+  // Restore an unfinished rental, e.g. after Android killed the tab while the camera was open.
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+      const started = d && (d.step > 0 || d.rental?.idPhotoPath || d.rental?.guestName);
+      if (started && Date.now() - d.savedAt < DRAFT_MAX_AGE_MS && d.step < 6) {
+        setRental(d.rental);
+        setStep(d.step);
+        setSignatureDataUrl(d.signatureDataUrl ?? "");
+        setRestored(true);
+      }
+    } catch {}
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    try {
+      if (step >= 6) localStorage.removeItem(DRAFT_KEY);
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), step, rental, signatureDataUrl }));
+    } catch {}
+  }, [draftLoaded, step, rental, signatureDataUrl]);
+
+  const startOver = () => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    setRental(newRental());
+    setStep(0);
+    setSignatureDataUrl("");
+    setRestored(false);
+  };
 
   useEffect(() => {
     (async () => {
       try {
-        const allBoats = await getBoats();
-        const storedRentals = await getRentals();
+        const [allBoats, storedRentals] = await Promise.all([getBoats(), getRentals()]);
 
         const activeBoatIds = new Set(
           storedRentals
@@ -93,22 +127,31 @@ export default function RentalWizard() {
   };
 
   const complete = async () => {
+    if (saving) return;
+    setSaving(true);
+    let saved = false;
     try {
       let toSave = rental;
-      if (signatureDataUrl) {
+      // Skip re-upload on retry: storage has no overwrite (UPDATE) policy.
+      if (signatureDataUrl && !rental.signaturePath) {
         const signaturePath = await uploadDataUrl(signatureDataUrl, "signatures", `${rental.id}.png`);
         toSave = { ...rental, signaturePath };
         setRental(toSave);
       }
-      const doc = await generateRentalPDF(toSave, RENTAL_TERMS);
-      const arrayBuffer = doc.output("arraybuffer");
-      const blob = new Blob([arrayBuffer], { type: "application/pdf" });
+      // Save first: the PDF re-downloads every photo, and a network drop there must not lose the rental.
       await saveRental(toSave);
+      saved = true;
+      const doc = await generateRentalPDF(toSave, RENTAL_TERMS);
+      const blob = new Blob([doc.output("arraybuffer")], { type: "application/pdf" });
       setPdfBlob(blob);
       setStep(6);
     } catch (err) {
       console.error("Could not complete rental:", err);
-      alert(getErrorMessage(err));
+      alert(saved
+        ? `The rental is saved, but the PDF could not be created: ${getErrorMessage(err)} Tap "Complete Rental" again to retry.`
+        : getErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -141,7 +184,7 @@ export default function RentalWizard() {
       if (res.ok) setSent(true);
       else {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Email could not be sent.");
+        throw new Error(data?.error || (res.status === 413 ? "The PDF is too large to email." : "Email could not be sent."));
       }
     } catch (e) {
       alert(`${getErrorMessage(e)} You can still download the PDF and share it manually.`);
@@ -162,6 +205,13 @@ export default function RentalWizard() {
           {step < 6 && <p className="text-sm text-gray-500">Step {step + 1} of 6 — {STEPS[step].title}</p>}
         </div>
       </div>
+
+      {restored && step < 6 && (
+        <div className="flex items-center justify-between gap-3 mb-4 px-4 py-3 rounded-xl bg-amber-50 text-sm text-amber-800">
+          <span>Unfinished rental restored.</span>
+          <button onClick={startOver} className="font-medium underline">Start over</button>
+        </div>
+      )}
 
       {/* Progress */}
       {step < 6 && (
@@ -197,8 +247,8 @@ export default function RentalWizard() {
                 Next <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
-              <Button size="lg" onClick={complete} disabled={!canNext()} className="flex-1 w-auto">
-                Complete Rental <Check className="w-4 h-4 ml-2" />
+              <Button size="lg" onClick={complete} disabled={!canNext() || saving} className="flex-1 w-auto">
+                {saving ? "Saving…" : <>Complete Rental <Check className="w-4 h-4 ml-2" /></>}
               </Button>
             )}
           </div>
@@ -211,6 +261,25 @@ export default function RentalWizard() {
 /* ─── Step Components ─── */
 
 function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Rental>) => void }) {
+  const [uploading, setUploading] = useState<"front" | "back" | null>(null);
+
+  const uploadId = async (input: HTMLInputElement, side: "front" | "back") => {
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(side);
+    try {
+      const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
+      // Unique name per shot: storage has no overwrite (UPDATE) policy, so "Retake" to the same name fails.
+      const path = await uploadDataUrl(dataUrl, "id-photos", `${rental.id}/id-${side}-${crypto.randomUUID()}.jpg`);
+      update(side === "front" ? { idPhotoPath: path } : { idPhotoBackPath: path });
+    } catch (err) {
+      alert(`Photo upload failed: ${getErrorMessage(err)} Please try again.`);
+    } finally {
+      setUploading(null);
+      input.value = "";
+    }
+  };
+
   return (
     <div className="space-y-5 pb-24">
       <p className="text-sm text-gray-500">Take a photo of the guest's ID — that covers name and address. Just add phone and email.</p>
@@ -231,13 +300,8 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
         ) : (
           <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-brand/30 bg-brand/5 cursor-pointer hover:bg-brand/10 transition">
             <Camera className="w-8 h-8 text-brand mb-2" />
-            <span className="text-brand font-medium">Tap to photograph ID front</span>
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async e => {
-              const file = e.target.files?.[0]; if (!file) return;
-              const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-              const path = await uploadDataUrl(dataUrl, "id-photos", `${rental.id}/id-front.jpg`);
-              update({ idPhotoPath: path });
-            }} />
+            <span className="text-brand font-medium">{uploading === "front" ? "Uploading…" : "Tap to photograph ID front"}</span>
+            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "front")} />
           </label>
         )}
       </div>
@@ -258,13 +322,8 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
         ) : (
           <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition">
             <Camera className="w-8 h-8 text-gray-400 mb-2" />
-            <span className="text-gray-500 font-medium">Tap to photograph ID back</span>
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async e => {
-              const file = e.target.files?.[0]; if (!file) return;
-              const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-              const path = await uploadDataUrl(dataUrl, "id-photos", `${rental.id}/id-back.jpg`);
-              update({ idPhotoBackPath: path });
-            }} />
+            <span className="text-gray-500 font-medium">{uploading === "back" ? "Uploading…" : "Tap to photograph ID back"}</span>
+            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "back")} />
           </label>
         )}
       </div>
