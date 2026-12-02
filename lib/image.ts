@@ -15,7 +15,7 @@ export function compressImage(
 
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onerror = () => reject(new Error("Could not read the selected image."));
+    img.onerror = () => reject(new Error("Das gewählte Bild konnte nicht gelesen werden."));
     img.onload = () => {
       const canvas = document.createElement("canvas");
       let { width, height } = img;
@@ -30,7 +30,7 @@ export function compressImage(
       canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        reject(new Error("Could not prepare the image for storage."));
+        reject(new Error("Das Bild konnte nicht zum Speichern vorbereitet werden."));
         return;
       }
 
@@ -44,7 +44,7 @@ export function compressImage(
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read the selected image."));
+    reader.onerror = () => reject(new Error("Das gewählte Bild konnte nicht gelesen werden."));
     reader.onload = () => resolve(reader.result as string);
     reader.readAsDataURL(file);
   });

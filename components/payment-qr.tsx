@@ -17,10 +17,10 @@ export default function PaymentQR() {
     <div className="mt-4 p-5 bg-brand/5 border border-brand/20 rounded-xl space-y-4">
       <div className="flex items-center gap-2 text-brand-dark">
         <CreditCard className="w-5 h-5" />
-        <span className="font-semibold text-sm">Take payment now (optional)</span>
+        <span className="font-semibold text-sm">Jetzt bezahlen (optional)</span>
       </div>
       <p className="text-sm text-gray-500 -mt-2">
-        Scan with the guest&apos;s phone, or open the link on this device.
+        Mit dem Handy des Gastes scannen oder den Link auf diesem Gerät öffnen.
       </p>
       <div className="flex justify-center">
         <div className="p-3 bg-white rounded-xl shadow-sm">
@@ -31,7 +31,7 @@ export default function PaymentQR() {
         size="lg"
         onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
       >
-        <ExternalLink className="w-5 h-5 mr-2" /> Open Payment Link
+        <ExternalLink className="w-5 h-5 mr-2" /> Zahlungslink öffnen
       </Button>
     </div>
   );

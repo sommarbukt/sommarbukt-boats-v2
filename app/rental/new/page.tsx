@@ -19,13 +19,13 @@ import PaymentQR from "@/components/payment-qr";
 import { ArrowLeft, ArrowRight, User, Ship, Shield, AlertCircle, CreditCard, FileSignature, Check, Send, Download, Camera } from "lucide-react";
 
 const STEPS = [
-  { title: "Guest", icon: User },
-  { title: "Rental", icon: Ship },
-  { title: "Safety Check", icon: Shield },
-  { title: "Condition", icon: AlertCircle },
-  { title: "Deposit", icon: CreditCard },
-  { title: "Signature", icon: FileSignature },
-  { title: "Done", icon: Check },
+  { title: "Gast", icon: User },
+  { title: "Miete", icon: Ship },
+  { title: "Sicherheit", icon: Shield },
+  { title: "Zustand", icon: AlertCircle },
+  { title: "Kaution", icon: CreditCard },
+  { title: "Unterschrift", icon: FileSignature },
+  { title: "Fertig", icon: Check },
 ];
 const DRAFT_KEY = "rental-draft";
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -148,7 +148,7 @@ export default function RentalWizard() {
     } catch (err) {
       console.error("Could not complete rental:", err);
       alert(saved
-        ? `The rental is saved, but the PDF could not be created: ${getErrorMessage(err)} Tap "Complete Rental" again to retry.`
+        ? `Die Miete ist gespeichert, aber das PDF konnte nicht erstellt werden: ${getErrorMessage(err)} Tippe noch einmal auf „Miete abschließen“.`
         : getErrorMessage(err));
     } finally {
       setSaving(false);
@@ -160,7 +160,7 @@ export default function RentalWizard() {
     const url = URL.createObjectURL(pdfBlob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sommarbukt-handover-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`;
+    a.download = `sommarbukt-uebergabe-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -175,19 +175,19 @@ export default function RentalWizard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: rental.guestEmail,
-          subject: `Sommarbukt Boat Rental Agreement - ${rental.boatName}`,
-          html: `<p>Dear ${escapeHtml(rental.guestName)},</p><p>Thank you for renting with Sommarbukt. Please find your rental agreement attached.</p><p>Boat: ${escapeHtml(rental.boatName)}<br>Hand-Over: ${escapeHtml(formatDate(rental.checkoutDate))}<br>Return Date: ${escapeHtml(formatDate(rental.returnDate))}</p><p>Have a great time on the water!<br>Sommarbukt Team</p>`,
+          subject: `Sommarbukt Bootsmietvertrag - ${rental.boatName}`,
+          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>im Anhang findest du deinen Bootsmietvertrag.</p><p>Boot: ${escapeHtml(rental.boatName)}<br>Übergabe: ${escapeHtml(formatDate(rental.checkoutDate))}<br>Rückgabe: ${escapeHtml(formatDate(rental.returnDate))}</p><p>Denk dran: Vor der Rückgabe volltanken.</p><p>Petri Heil und eine gute Zeit auf dem Fjord!<br>Dein Sommarbukt-Team</p>`,
           pdfBase64: base64,
-          pdfFilename: `sommarbukt-handover-${rental.id.slice(0, 8)}.pdf`,
+          pdfFilename: `sommarbukt-uebergabe-${rental.id.slice(0, 8)}.pdf`,
         }),
       });
       if (res.ok) setSent(true);
       else {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || (res.status === 413 ? "The PDF is too large to email." : "Email could not be sent."));
+        throw new Error(data?.error || (res.status === 413 ? "Das PDF ist zu groß für eine E-Mail." : "Die E-Mail konnte nicht gesendet werden."));
       }
     } catch (e) {
-      alert(`${getErrorMessage(e)} You can still download the PDF and share it manually.`);
+      alert(`${getErrorMessage(e)} Du kannst das PDF herunterladen und selbst verschicken.`);
     } finally {
       setSending(false);
     }
@@ -201,15 +201,15 @@ export default function RentalWizard() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold">New Rental</h1>
-          {step < 6 && <p className="text-sm text-gray-500">Step {step + 1} of 6 — {STEPS[step].title}</p>}
+          <h1 className="text-xl font-bold">Neue Miete</h1>
+          {step < 6 && <p className="text-sm text-gray-500">Schritt {step + 1} von 6 · {STEPS[step].title}</p>}
         </div>
       </div>
 
       {restored && step < 6 && (
         <div className="flex items-center justify-between gap-3 mb-4 px-4 py-3 rounded-xl bg-amber-50 text-sm text-amber-800">
-          <span>Unfinished rental restored.</span>
-          <button onClick={startOver} className="font-medium underline">Start over</button>
+          <span>Angefangene Miete wiederhergestellt.</span>
+          <button onClick={startOver} className="font-medium underline">Neu beginnen</button>
         </div>
       )}
 
@@ -239,16 +239,16 @@ export default function RentalWizard() {
           <div className="max-w-3xl mx-auto flex gap-3">
             {step > 0 && (
               <Button variant="secondary" size="lg" onClick={() => setStep(s => s - 1)} className="w-auto px-6">
-                <ArrowLeft className="w-4 h-4 mr-2" /> Back
+                <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
               </Button>
             )}
             {step < 5 ? (
               <Button size="lg" onClick={() => setStep(s => s + 1)} disabled={!canNext()} className="flex-1 w-auto">
-                Next <ArrowRight className="w-4 h-4 ml-2" />
+                Weiter <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
               <Button size="lg" onClick={complete} disabled={!canNext() || saving} className="flex-1 w-auto">
-                {saving ? "Saving…" : <>Complete Rental <Check className="w-4 h-4 ml-2" /></>}
+                {saving ? "Speichern…" : <>Miete abschließen <Check className="w-4 h-4 ml-2" /></>}
               </Button>
             )}
           </div>
@@ -269,11 +269,11 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
     setUploading(side);
     try {
       const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-      // Unique name per shot: storage has no overwrite (UPDATE) policy, so "Retake" to the same name fails.
+      // Unique name per shot: storage has no overwrite (UPDATE) policy, so "Neu aufnehmen" to the same name fails.
       const path = await uploadDataUrl(dataUrl, "id-photos", `${rental.id}/id-${side}-${crypto.randomUUID()}.jpg`);
       update(side === "front" ? { idPhotoPath: path } : { idPhotoBackPath: path });
     } catch (err) {
-      alert(`Photo upload failed: ${getErrorMessage(err)} Please try again.`);
+      alert(`Foto-Upload fehlgeschlagen: ${getErrorMessage(err)} Bitte noch einmal versuchen.`);
     } finally {
       setUploading(null);
       input.value = "";
@@ -282,11 +282,11 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
 
   return (
     <div className="space-y-5 pb-24">
-      <p className="text-sm text-gray-500">Take a photo of the guest's ID — that covers name and address. Just add phone and email.</p>
+      <p className="text-sm text-gray-500">Fotografiere den Ausweis des Gastes, damit sind Name und Adresse erfasst. Dann nur noch Telefon und E-Mail eintragen.</p>
 
       {/* ID Photo Front */}
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">ID / Passport Photo — Front *</label>
+        <label className="block text-sm font-medium text-gray-600 mb-2">Ausweis / Reisepass – Vorderseite *</label>
         {rental.idPhotoPath ? (
           <div className="relative rounded-xl overflow-hidden border border-gray-200">
             <StoredImg path={rental.idPhotoPath} className="w-full h-48 object-cover" />
@@ -294,13 +294,13 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
               onClick={() => update({ idPhotoPath: "" })}
               className="absolute top-3 right-3 px-3 py-1.5 bg-black/60 text-white text-sm rounded-lg"
             >
-              Retake
+              Neu aufnehmen
             </button>
           </div>
         ) : (
           <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-brand/30 bg-brand/5 cursor-pointer hover:bg-brand/10 transition">
             <Camera className="w-8 h-8 text-brand mb-2" />
-            <span className="text-brand font-medium">{uploading === "front" ? "Uploading…" : "Tap to photograph ID front"}</span>
+            <span className="text-brand font-medium">{uploading === "front" ? "Lädt hoch…" : "Tippen, um die Vorderseite zu fotografieren"}</span>
             <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "front")} />
           </label>
         )}
@@ -308,7 +308,7 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
 
       {/* ID Photo Back */}
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">ID Photo — Back <span className="text-gray-400 font-normal">(optional, recommended for ID cards)</span></label>
+        <label className="block text-sm font-medium text-gray-600 mb-2">Ausweis – Rückseite <span className="text-gray-400 font-normal">(optional, bei Personalausweisen empfohlen)</span></label>
         {rental.idPhotoBackPath ? (
           <div className="relative rounded-xl overflow-hidden border border-gray-200">
             <StoredImg path={rental.idPhotoBackPath} className="w-full h-48 object-cover" />
@@ -316,44 +316,44 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
               onClick={() => update({ idPhotoBackPath: "" })}
               className="absolute top-3 right-3 px-3 py-1.5 bg-black/60 text-white text-sm rounded-lg"
             >
-              Retake
+              Neu aufnehmen
             </button>
           </div>
         ) : (
           <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition">
             <Camera className="w-8 h-8 text-gray-400 mb-2" />
-            <span className="text-gray-500 font-medium">{uploading === "back" ? "Uploading…" : "Tap to photograph ID back"}</span>
+            <span className="text-gray-500 font-medium">{uploading === "back" ? "Lädt hoch…" : "Tippen, um die Rückseite zu fotografieren"}</span>
             <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "back")} />
           </label>
         )}
       </div>
 
-      <Field label="Full Name *">
-        <Input value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="As on ID" />
+      <Field label="Vollständiger Name *">
+        <Input value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="Wie im Ausweis" />
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Phone *">
+        <Field label="Telefon *">
           <Input type="tel" value={rental.guestPhone} onChange={e => update({ guestPhone: e.target.value })} placeholder="+49..." />
         </Field>
-        <Field label="Email *">
-          <Input type="email" value={rental.guestEmail} onChange={e => update({ guestEmail: e.target.value })} placeholder="guest@email.com" />
+        <Field label="E-Mail *">
+          <Input type="email" value={rental.guestEmail} onChange={e => update({ guestEmail: e.target.value })} placeholder="gast@beispiel.de" />
           {rental.guestEmail && !isValidEmail(rental.guestEmail) && (
-            <p className="mt-1 text-xs text-red-500">Enter a valid guest email address.</p>
+            <p className="mt-1 text-xs text-red-500">Bitte eine gültige E-Mail-Adresse eingeben.</p>
           )}
         </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Nationality">
-          <Input value={rental.nationality} onChange={e => update({ nationality: e.target.value })} placeholder="e.g. German" />
+        <Field label="Nationalität">
+          <Input value={rental.nationality} onChange={e => update({ nationality: e.target.value })} placeholder="z. B. deutsch" />
         </Field>
-        <Field label="ID Number" optional>
-          <Input value={rental.idNumber} onChange={e => update({ idNumber: e.target.value })} placeholder="Passport / ID no." />
+        <Field label="Ausweisnummer" optional>
+          <Input value={rental.idNumber} onChange={e => update({ idNumber: e.target.value })} placeholder="Pass- / Ausweisnr." />
         </Field>
       </div>
 
-      <Field label="Passengers (including renter)">
+      <Field label="Personen an Bord (inkl. Mieter)">
         <div className="flex items-center gap-4">
           <button className="w-12 h-12 rounded-xl border border-gray-200 text-xl font-bold hover:bg-gray-100 transition" onClick={() => update({ passengerCount: Math.max(1, rental.passengerCount - 1) })}>−</button>
           <span className="text-2xl font-bold w-10 text-center">{rental.passengerCount}</span>
@@ -364,20 +364,20 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
       <Checkbox
         checked={rental.bornBefore1980}
         onChange={v => update({ bornBefore1980: v })}
-        label="Born before 1980 (no licence required under Norwegian law)"
+        label="Vor 1980 geboren (kein Bootsführerschein nötig)"
       />
 
-      <Field label="Boat Licence & Open Sea">
+      <Field label="Bootsführerschein">
         <Input
           value={rental.licenceNumber}
           onChange={e => update({ licenceNumber: e.target.value, hasLicence: e.target.value.length > 0 })}
-          placeholder="Licence number (leave blank if none)"
+          placeholder="Führerscheinnummer (leer lassen, wenn keiner)"
         />
       </Field>
 
       {!rental.bornBefore1980 && !rental.licenceNumber && (
         <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-          Either tick "Born before 1980" or enter a boat licence number to continue.
+          Zum Weitermachen „Vor 1980 geboren“ ankreuzen oder eine Führerscheinnummer eintragen.
         </p>
       )}
     </div>
@@ -387,12 +387,12 @@ function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Ren
 function StepRental({ rental, update, boats }: { rental: Rental; update: (p: Partial<Rental>) => void; boats: {id:string;name:string;available:boolean}[] }) {
   return (
     <div className="space-y-5 pb-24">
-      <Field label="Boat *">
+      <Field label="Boot *">
         <Select value={rental.boatId} onChange={e => {
           const boat = boats.find(b => b.id === e.target.value);
           update({ boatId: e.target.value, boatName: boat?.name || "" });
         }}>
-          <option value="">Select boat...</option>
+          <option value="">Boot wählen…</option>
           {boats
   .filter(b => b.available)
   .map(b => (
@@ -403,11 +403,11 @@ function StepRental({ rental, update, boats }: { rental: Rental; update: (p: Par
         </Select>
       </Field>
 
-      <Field label="Hand-Over Date & Time">
+      <Field label="Übergabe (Datum und Uhrzeit)">
         <Input type="datetime-local" value={rental.checkoutDate} onChange={e => update({ checkoutDate: e.target.value })} />
       </Field>
 
-      <Field label="Return Date *">
+      <Field label="Rückgabe *">
         <Input type="datetime-local" value={rental.returnDate} onChange={e => update({ returnDate: e.target.value })} />
       </Field>
     </div>
@@ -418,12 +418,12 @@ function StepSafety({ rental, updateChecklist }: { rental: Rental; updateCheckli
   const allChecked = Object.values(rental.safetyChecklist).every(Boolean);
   return (
     <div className="space-y-2 pb-24">
-      <p className="text-sm text-gray-500 mb-4">Check each item with the guest before departure.</p>
+      <p className="text-sm text-gray-500 mb-4">Jeden Punkt vor der Abfahrt mit dem Gast durchgehen.</p>
       {SAFETY_ITEMS.map(item => (
         <Checkbox key={item} checked={rental.safetyChecklist[item] || false} onChange={v => updateChecklist(item, v)} label={item} />
       ))}
       {allChecked && (
-        <div className="mt-4 p-3 rounded-xl bg-green-50 text-green-700 text-sm font-medium text-center">✓ All safety items confirmed</div>
+        <div className="mt-4 p-3 rounded-xl bg-green-50 text-green-700 text-sm font-medium text-center">✓ Alle Sicherheitspunkte bestätigt</div>
       )}
     </div>
   );
@@ -439,7 +439,7 @@ function StepCondition({ rental, update, boatDamages, onRepaired }: { rental: Re
         onChange={(damages) => update({ checkoutDamages: damages })}
         onRepaired={onRepaired}
       />
-      <Field label="Fuel Level">
+      <Field label="Tankstand">
         <Select value={rental.checkoutFuel} onChange={e => update({ checkoutFuel: e.target.value })}>
           {FUEL_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
         </Select>
@@ -451,22 +451,22 @@ function StepCondition({ rental, update, boatDamages, onRepaired }: { rental: Re
 function StepPayment({ rental, update }: { rental: Rental; update: (p: Partial<Rental>) => void }) {
   return (
     <div className="space-y-5 pb-24">
-      <p className="text-sm text-gray-500">Record the rental fee and confirm the security deposit has been received.</p>
+      <p className="text-sm text-gray-500">Bootsmiete eintragen und bestätigen, dass die Kaution eingegangen ist.</p>
 
-      <Field label="Rental Fee" optional>
-        <Input value={rental.rentalFee} onChange={e => update({ rentalFee: e.target.value })} placeholder="e.g. 3100 NOK" />
+      <Field label="Bootsmiete" optional>
+        <Input value={rental.rentalFee} onChange={e => update({ rentalFee: e.target.value })} placeholder="z. B. 8000 NOK" />
       </Field>
 
-      <Field label="Security Deposit">
+      <Field label="Kaution">
         <Select value={rental.depositAmount} onChange={e => update({ depositAmount: e.target.value })}>
-          <option value="">Select deposit amount...</option>
-          <option value="5000 NOK">5 000 NOK</option>
-          <option value="10000 NOK">10 000 NOK</option>
+          <option value="">Kaution wählen…</option>
+          <option value="5000 NOK">5.000 NOK</option>
+          <option value="10000 NOK">10.000 NOK</option>
         </Select>
       </Field>
 
       <div className="space-y-1 mt-4 p-4 bg-gray-50 rounded-xl">
-        <Checkbox checked={rental.depositReceived} onChange={v => update({ depositReceived: v })} label="Security deposit received" />
+        <Checkbox checked={rental.depositReceived} onChange={v => update({ depositReceived: v })} label="Kaution erhalten" />
       </div>
 
       <PaymentQR />
@@ -481,12 +481,12 @@ function StepSign({ rental, update, terms, signatureDataUrl, setSignatureDataUrl
     <div className="space-y-5 pb-24">
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="block text-sm font-medium text-gray-600">Rental Terms & Conditions</label>
+          <label className="block text-sm font-medium text-gray-600">Mietbedingungen</label>
           <button
             onClick={() => setShowFullContract(true)}
             className="text-xs text-brand font-medium underline"
           >
-            View full screen
+            Vollbild
           </button>
         </div>
         <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700 whitespace-pre-line">
@@ -495,14 +495,14 @@ function StepSign({ rental, update, terms, signatureDataUrl, setSignatureDataUrl
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">Guest Signature *</label>
+        <label className="block text-sm font-medium text-gray-600 mb-2">Unterschrift des Gastes *</label>
         <SignaturePad value={signatureDataUrl} onChange={setSignatureDataUrl} />
       </div>
 
       {showFullContract && (
         <div className="fixed inset-0 z-50 bg-white flex flex-col">
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white sticky top-0">
-            <span className="font-semibold text-base">Rental Terms & Conditions</span>
+            <span className="font-semibold text-base">Mietbedingungen</span>
             <button
               onClick={() => setShowFullContract(false)}
               className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-xl font-bold text-gray-500"
@@ -528,23 +528,23 @@ function StepDone({ rental, downloadPDF, sendEmail, sending, sent }: {
         <Check className="w-10 h-10 text-green-600" size={40} />
       </div>
       <div>
-        <h2 className="text-2xl font-bold">Rental Complete</h2>
+        <h2 className="text-2xl font-bold">Miete abgeschlossen</h2>
         <p className="text-gray-500 mt-1">{rental.guestName} — {rental.boatName}</p>
       </div>
 
       <div className="space-y-3 max-w-sm mx-auto">
         <Button size="lg" onClick={downloadPDF}>
-          <Download className="w-5 h-5 mr-2" /> Download Hand-Over PDF
+          <Download className="w-5 h-5 mr-2" /> Übergabe-PDF herunterladen
         </Button>
 
         {rental.guestEmail && (
           <Button size="lg" variant={sent ? "secondary" : "primary"} onClick={sendEmail} disabled={sending || sent}>
-            <Send className="w-5 h-5 mr-2" /> {sent ? "Email Sent ✓" : sending ? "Sending..." : `Send to ${rental.guestEmail}`}
+            <Send className="w-5 h-5 mr-2" /> {sent ? "E-Mail gesendet ✓" : sending ? "Wird gesendet…" : `An ${rental.guestEmail} senden`}
           </Button>
         )}
 
         <Button size="lg" variant="secondary" onClick={() => window.location.href = "/"}>
-          Back to Dashboard
+          Zur Übersicht
         </Button>
       </div>
     </div>

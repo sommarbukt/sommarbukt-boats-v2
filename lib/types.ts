@@ -67,114 +67,120 @@ export interface Boat {
   available: boolean;
 }
 
-export const RENTAL_TERMS = `BOAT RENTAL AGREEMENT
-SOMMARBUKT BOAT RENTAL
-9030 Sjursnes, Troms, Norway
+export const RENTAL_TERMS = `BOOTSMIETVERTRAG
+SOMMARBUKT
+9030 Sjursnes, Troms, Norwegen
 
 
 
-1. PARTIES
+1. VERTRAGSPARTEIEN
 
-Lessor:
-Sommarbukt Boat Rental, 9030 Sjursnes, Troms, Norway
+Vermieter:
+Sommarbukt, 9030 Sjursnes, Troms, Norwegen
 
-Renter: As stated on ID provided at handover
-
-
-2. RENTAL OBJECT
-
-The boat is rented in the condition the renter has personally inspected and approved at handover. Any pre-existing damage has been noted in this agreement.
+Mieter: Laut dem bei der Übergabe vorgelegten Ausweis
 
 
-3. RENTER'S RESPONSIBILITY
+2. MIETGEGENSTAND
 
-3.1 The renter is fully responsible for the boat, all equipment on board, and all persons on board from the moment of handover until the boat is returned to Sommarbukt.
-
-3.2 The renter shall operate the boat carefully and in accordance with all applicable maritime laws and regulations.
-
-3.3 The renter confirms having sufficient experience and knowledge to operate the boat safely and responsibly.
-
-3.4 A boat licence is required where Norwegian law mandates it. The renter confirms compliance with all applicable licensing requirements.
+Du mietest das Boot in dem Zustand, den du bei der Übergabe selbst geprüft und akzeptiert hast. Vorhandene Schäden sind in diesem Vertrag festgehalten.
 
 
-4. SAFETY
+3. VERANTWORTUNG DES MIETERS
 
-4.1 Life jackets must be worn by all persons on board at all times when on open water.
+3.1 Ab der Übergabe bis zur Rückgabe an Sommarbukt bist du voll verantwortlich für das Boot, die gesamte Ausrüstung an Bord und alle Personen an Bord.
 
-4.2 Operating the boat under the influence of alcohol or drugs is strictly prohibited and will result in immediate termination of this agreement without refund.
+3.2 Du führst das Boot sorgfältig und hältst alle geltenden Gesetze und Vorschriften der Seefahrt ein.
 
-4.3 Speed limits in harbours, near shore, and in all regulated zones must be observed at all times.
+3.3 Du bestätigst, dass du genug Erfahrung und Wissen hast, um das Boot sicher und verantwortungsvoll zu führen.
 
-4.4 The maximum passenger capacity as indicated on the boat must never be exceeded.
-
-4.5 The boat must not be used in bad weather, strong winds (above Beaufort 5), or any conditions that pose a safety risk to those on board or others.
+3.4 Wo das norwegische Recht einen Bootsführerschein verlangt, ist er Pflicht. Du bestätigst, dass du alle geltenden Vorgaben dazu erfüllst.
 
 
-5. DAMAGE AND LIABILITY
+4. SICHERHEIT
 
-5.1 The renter is fully financially responsible for all damage caused to the boat or its equipment during the rental period, except for documented technical defects that were present and noted at handover.
+4.1 Auf offenem Wasser tragen alle Personen an Bord jederzeit eine Rettungsweste.
 
-5.2 Any damage must be reported to Sommarbukt immediately. Failure to report damage may result in extended liability.
+4.2 Das Boot unter Einfluss von Alkohol oder Drogen zu führen, ist streng verboten. Der Vertrag endet in diesem Fall sofort und ohne Erstattung.
 
-5.3 The security deposit is retained until the boat has been returned and inspected. In the event of damage, the deposit may be used to cover repair costs.
+4.3 Geschwindigkeitsbegrenzungen in Häfen, in Ufernähe und in allen geregelten Zonen sind jederzeit einzuhalten.
 
-5.4 If the cost of repair exceeds the deposit amount, the renter is liable for the full outstanding amount.
+4.4 Die am Boot angegebene Höchstzahl an Personen darf nie überschritten werden.
 
-5.5 Sommarbukt is not liable for any personal injury, loss of personal belongings, or third-party damage arising during the rental period.
-
-
-6. RETURN
-
-6.1 The boat must be returned to Sommarbukt at the agreed time and location.
-
-6.2 The boat must be returned with a full fuel tank unless otherwise agreed in writing at the time of handover.
-
-6.3 The boat must be returned in the same condition as at handover — clean and with all equipment on board.
-
-6.4 Late returns will be charged at the applicable hourly rate per commenced hour, without prior notice.
+4.5 Bei schlechtem Wetter, starkem Wind (über 5 Beaufort) oder anderen Bedingungen, die dich, deine Mitfahrer oder andere gefährden, bleibt das Boot am Steg.
 
 
-7. CANCELLATION
+5. SCHÄDEN UND HAFTUNG
 
-7.1 Cancellation more than 48 hours before departure: Full refund of rental fee. Deposit returned in full.
+5.1 Du haftest finanziell voll für alle Schäden am Boot oder an der Ausrüstung während der Mietzeit. Ausgenommen sind technische Mängel, die bei der Übergabe schon bestanden und dokumentiert wurden.
 
-7.2 Cancellation between 24 and 48 hours before departure: 50% refund of rental fee. Deposit returned in full.
+5.2 Jeder Schaden ist Sommarbukt sofort zu melden. Wer einen Schaden nicht meldet, kann weitergehend haften.
 
-7.3 Cancellation less than 24 hours before departure or no-show: No refund. Deposit returned in full.
+5.3 Die Kaution wird einbehalten, bis das Boot zurückgegeben und geprüft ist. Bei einem Schaden kann die Kaution für die Reparaturkosten verwendet werden.
 
-7.4 Sommarbukt reserves the right to cancel any rental for safety reasons — including adverse weather or technical failure — without liability. A full refund will be issued in such cases.
+5.4 Übersteigen die Reparaturkosten die Kaution, haftest du für den vollen Restbetrag.
 
-
-8. EMERGENCIES
-
-In case of emergency at sea:
-
-  Emergency Services: 112
-  Sea Rescue (Redningsselskapet): 02016
-  Coast Guard VHF: Channel 16
-  Sommarbukt: +47 968 514 64
+5.5 Sommarbukt haftet nicht für Personenschäden, den Verlust persönlicher Gegenstände oder Schäden Dritter während der Mietzeit.
 
 
-9. PRIVACY
+6. RÜCKGABE
 
-Personal data collected in connection with this agreement is processed in accordance with Norwegian privacy legislation (GDPR) and will not be retained longer than necessary for the purpose for which it was collected.
+6.1 Du gibst das Boot zur vereinbarten Zeit am Steg von Sommarbukt zurück, spätestens am Abreisetag bis 10 Uhr.
 
-10. DISPUTES
+6.2 Das Boot wird vollgetankt übergeben. Vor der Rückgabe tankst du es wieder voll.
 
-Any disputes shall first be sought resolved amicably between the parties. If no resolution can be reached, the legal venue is Troms District Court, Norway.
+6.3 Das Boot wird im selben Zustand wie bei der Übergabe zurückgegeben: sauber und mit der gesamten Ausrüstung an Bord.
 
-By signing below, the renter confirms having read, understood, and accepted all terms and conditions set out in this agreement.`;
+
+7. STORNIERUNG
+
+7.1 Für die Stornierung gelten die Buchungsbedingungen deines Aufenthalts: Bei Stornierung bis 31 Tage vor Anreise werden 100 % der gezahlten Anzahlungen erstattet, bei späterer Stornierung nichts.
+
+7.2 Sommarbukt darf eine Miete aus Sicherheitsgründen absagen, zum Beispiel bei Unwetter oder technischem Defekt, ohne dafür zu haften. In diesem Fall wird die Bootsmiete voll erstattet.
+
+
+8. NOTFALL
+
+Im Notfall auf See:
+
+  Notruf: 112
+  Seenotrettung (Redningsselskapet): 02016
+  Küstenwache UKW: Kanal 16
+
+
+9. DATENSCHUTZ
+
+Personenbezogene Daten aus diesem Vertrag werden nach dem norwegischen Datenschutzrecht (DSGVO) verarbeitet und nicht länger gespeichert, als es für ihren Zweck nötig ist.
+
+10. STREITIGKEITEN
+
+Streitigkeiten werden zuerst gütlich zwischen den Parteien geklärt. Gelingt das nicht, ist der Gerichtsstand Troms, Norwegen.
+
+Mit deiner Unterschrift bestätigst du, dass du alle Bedingungen dieses Vertrags gelesen und verstanden hast und sie akzeptierst.`;
 
 export const SAFETY_ITEMS = [
-  "Life jackets (6 on board)",
-  "Anchor and rope present",
-  "Fire extinguisher",
-  "First aid kit",
-  "Weather advisory acknowledged",
-  "Key handed over",
+  "Rettungswesten (6 an Bord)",
+  "Anker und Leine an Bord",
+  "Feuerlöscher",
+  "Erste-Hilfe-Set",
+  "Wetterhinweis besprochen",
+  "Schlüssel übergeben",
 ];
 
-export const FUEL_LEVELS = ["Full", "3/4", "Half", "1/4", "Empty"];
+export const FUEL_LEVELS = ["Voll", "3/4", "Halb", "1/4", "Leer"];
+
+/** Rentals saved before the German UI stored English checklist keys and fuel levels. */
+export const LEGACY_LABELS: Record<string, string> = {
+  "Life jackets (6 on board)": "Rettungswesten (6 an Bord)",
+  "Anchor and rope present": "Anker und Leine an Bord",
+  "Fire extinguisher": "Feuerlöscher",
+  "First aid kit": "Erste-Hilfe-Set",
+  "Weather advisory acknowledged": "Wetterhinweis besprochen",
+  "Key handed over": "Schlüssel übergeben",
+  Full: "Voll",
+  Half: "Halb",
+  Empty: "Leer",
+};
 
 function localNow(): string {
   const d = new Date();
@@ -193,9 +199,9 @@ export function newRental(): Rental {
     checkoutDate: localNow(), returnDate: "", actualReturn: "",
     safetyChecklist: Object.fromEntries(SAFETY_ITEMS.map(i => [i, false])),
     checkoutDamages: [], checkinDamages: [],
-    checkoutFuel: "Full",
+    checkoutFuel: "Voll",
     checkinFuel: "",
-    rentalFee: "", depositAmount: "", depositReceived: false,
+    rentalFee: "", depositAmount: "5000 NOK", depositReceived: false,
     depositReturned: false, depositDeduction: "",
     signaturePath: "",
   };

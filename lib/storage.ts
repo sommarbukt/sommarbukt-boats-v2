@@ -6,7 +6,7 @@ import type { Boat, Damage, Rental } from "./types";
 export async function getBoats(): Promise<Boat[]> {
   const supabase = createClient();
   const { data, error } = await supabase.from("boats").select("*").order("name");
-  if (error) throw new Error(`Could not load boats: ${error.message}`);
+  if (error) throw new Error(`Boote konnten nicht geladen werden: ${error.message}`);
   return (data ?? []).map(rowToBoat);
 }
 
@@ -20,7 +20,7 @@ export async function getBoatDamages(boatId: string): Promise<Damage[]> {
     .eq("boat_id", boatId)
     .is("repaired_at", null)
     .order("created_at");
-  if (error) throw new Error(`Could not load boat damages: ${error.message}`);
+  if (error) throw new Error(`Bootsschäden konnten nicht geladen werden: ${error.message}`);
   return (data ?? []).map(rowToDamage);
 }
 
@@ -31,7 +31,7 @@ export async function getRentals(): Promise<Rental[]> {
     .select("*, damages(*)")
     .order("created_at", { ascending: false })
     .order("created_at", { referencedTable: "damages" });
-  if (error) throw new Error(`Could not load rentals: ${error.message}`);
+  if (error) throw new Error(`Mieten konnten nicht geladen werden: ${error.message}`);
   return (data ?? []).map(rowWithDamagesToRental);
 }
 
@@ -43,7 +43,7 @@ export async function getRental(id: string): Promise<Rental | undefined> {
     .eq("id", id)
     .order("created_at", { referencedTable: "damages" })
     .maybeSingle();
-  if (error) throw new Error(`Could not load rental: ${error.message}`);
+  if (error) throw new Error(`Miete konnte nicht geladen werden: ${error.message}`);
   return data ? rowWithDamagesToRental(data) : undefined;
 }
 
@@ -58,9 +58,9 @@ export async function saveRental(rental: Rental): Promise<void> {
   const { error: rentalError } = await supabase.from("rentals").upsert(rentalToRow(rental));
   if (rentalError) {
     if (rentalError.code === "23505") {
-      throw new Error("This boat is already out on the water. Please confirm the return first.");
+      throw new Error("Dieses Boot ist schon unterwegs. Bitte zuerst die Rückgabe abschließen.");
     }
-    throw new Error(`Could not save rental: ${rentalError.message}`);
+    throw new Error(`Miete konnte nicht gespeichert werden: ${rentalError.message}`);
   }
 
   const rows = [
@@ -69,7 +69,7 @@ export async function saveRental(rental: Rental): Promise<void> {
   ];
   if (rows.length) {
     const { error: dmgError } = await supabase.from("damages").upsert(rows);
-    if (dmgError) throw new Error(`Could not save damages: ${dmgError.message}`);
+    if (dmgError) throw new Error(`Schäden konnten nicht gespeichert werden: ${dmgError.message}`);
   }
 }
 
@@ -80,7 +80,7 @@ export async function markDamageRepaired(damageId: string): Promise<void> {
     .from("damages")
     .update({ repaired_at: new Date().toISOString() })
     .eq("id", damageId);
-  if (error) throw new Error(`Could not mark damage repaired: ${error.message}`);
+  if (error) throw new Error(`Schaden konnte nicht als repariert markiert werden: ${error.message}`);
 }
 
 export async function deleteRental(id: string): Promise<void> {
@@ -101,5 +101,5 @@ export async function deleteRental(id: string): Promise<void> {
 
   // damages rows are removed via ON DELETE CASCADE
   const { error } = await supabase.from("rentals").delete().eq("id", id);
-  if (error) throw new Error(`Could not delete rental: ${error.message}`);
+  if (error) throw new Error(`Miete konnte nicht gelöscht werden: ${error.message}`);
 }

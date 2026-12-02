@@ -12,11 +12,11 @@ import { getErrorMessage } from "@/lib/utils";
 export type { Damage };
 
 const VIEWS: { key: Damage["view"]; label: string; src: string }[] = [
-  { key: "front", label: "Bow", src: "/boats/bug.png" },
-  { key: "rear", label: "Stern", src: "/boats/heck.png" },
-  { key: "stb", label: "Starboard", src: "/boats/steuerbord.png" },
-  { key: "bb", label: "Port", src: "/boats/backbord.png" },
-  { key: "top", label: "Top", src: "/boats/top.png" },
+  { key: "front", label: "Bug", src: "/boats/bug.png" },
+  { key: "rear", label: "Heck", src: "/boats/heck.png" },
+  { key: "stb", label: "Steuerbord", src: "/boats/steuerbord.png" },
+  { key: "bb", label: "Backbord", src: "/boats/backbord.png" },
+  { key: "top", label: "Draufsicht", src: "/boats/top.png" },
 ];
 
 interface SheetState {
@@ -162,7 +162,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
           <div className="relative bg-white rounded-t-2xl px-5 pt-5 pb-8 space-y-4 max-h-[80vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-base">
-                {sheet.mode === "new" ? "Document Damage" : "Damage Details"}
+                {sheet.mode === "new" ? "Schaden dokumentieren" : "Schaden"}
               </h3>
               <button
                 className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center transition"
@@ -175,7 +175,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
             {sheet.mode === "new" ? (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-2">Photo</label>
+                  <label className="block text-sm font-medium text-gray-600 mb-2">Foto</label>
                   {sheet.photos.length > 0 && (
                     <div className="grid grid-cols-2 gap-2 mb-2">
                       {sheet.photos.map((p, i) => (
@@ -197,7 +197,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                   )}
                   <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 transition cursor-pointer">
                     <Camera className="w-4 h-4" />
-                    {uploading ? "Uploading…" : "Take photo"}
+                    {uploading ? "Lädt hoch…" : "Foto aufnehmen"}
                     <input
                       type="file"
                       accept="image/*"
@@ -214,7 +214,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                           const path = await uploadDataUrl(dataUrl, "damage-photos", `${boatId}/${sheet.damageId}/${crypto.randomUUID()}.jpg`);
                           setSheet((prev) => (prev ? { ...prev, photos: [...prev.photos, path] } : null));
                         } catch (err) {
-                          alert(`Photo upload failed: ${getErrorMessage(err)} Please try again.`);
+                          alert(`Foto-Upload fehlgeschlagen: ${getErrorMessage(err)} Bitte noch einmal versuchen.`);
                         } finally {
                           setUploading(false);
                           input.value = "";
@@ -226,7 +226,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
 
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                    Description{" "}
+                    Beschreibung{" "}
                     <span className="text-gray-400 font-normal">(optional)</span>
                   </label>
                   <textarea
@@ -234,7 +234,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                     rows={2}
                     value={sheet.desc}
                     onChange={(e) => setSheet((prev) => (prev ? { ...prev, desc: e.target.value } : null))}
-                    placeholder="Describe the damage..."
+                    placeholder="Schaden beschreiben…"
                   />
                 </div>
 
@@ -243,7 +243,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                   onClick={saveDamage}
                   disabled={uploading || (sheet.photos.length === 0 && !sheet.desc.trim())}
                 >
-                  {uploading ? "Waiting for photo…" : "Save damage"}
+                  {uploading ? "Warte auf Foto…" : "Schaden speichern"}
                 </Button>
               </>
             ) : sheet.damage ? (
@@ -267,7 +267,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                 {sheet.damage.desc ? (
                   <p className="text-sm text-gray-700">{sheet.damage.desc}</p>
                 ) : (
-                  <p className="text-sm text-gray-400 italic">No description</p>
+                  <p className="text-sm text-gray-400 italic">Keine Beschreibung</p>
                 )}
                 <p className="text-xs text-gray-400">
                   {new Date(sheet.damage.date).toLocaleString("de-DE")}
@@ -278,7 +278,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                     size="lg"
                     onClick={async () => {
                       if (!sheet.damage) return;
-                      if (!confirm("Mark this damage as repaired? It will stop showing on new rentals.")) return;
+                      if (!confirm("Schaden als repariert markieren? Er wird bei neuen Mieten nicht mehr angezeigt.")) return;
                       try {
                         await markDamageRepaired(sheet.damage.id);
                       } catch (err) {
@@ -289,12 +289,12 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
                       onRepaired?.(sheet.damage.id);
                     }}
                   >
-                    Mark as repaired
+                    Als repariert markieren
                   </Button>
                 ) : (
                   <Button variant="danger" size="lg" onClick={() => sheet.damage && deleteDamage(sheet.damage.id)}>
                     <Trash2 className="w-4 h-4 mr-2" />
-                    Delete damage
+                    Schaden löschen
                   </Button>
                 )}
               </>

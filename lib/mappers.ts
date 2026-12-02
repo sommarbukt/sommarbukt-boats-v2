@@ -1,4 +1,6 @@
-import type { Boat, Damage, Rental } from "./types";
+import { LEGACY_LABELS, type Boat, type Damage, type Rental } from "./types";
+
+const de = (v: string) => LEGACY_LABELS[v] ?? v;
 
 type Phase = "checkout" | "checkin";
 
@@ -102,11 +104,11 @@ export function rowToRental(row: any, checkoutDamages: Damage[], checkinDamages:
     checkoutDate: row.checkout_date ?? "",
     returnDate: row.return_date ?? "",
     actualReturn: row.actual_return ?? "",
-    safetyChecklist: row.safety_checklist ?? {},
+    safetyChecklist: Object.fromEntries(Object.entries(row.safety_checklist ?? {}).map(([k, v]) => [de(k), v as boolean])),
     checkoutDamages,
     checkinDamages,
-    checkoutFuel: row.checkout_fuel ?? "Full",
-    checkinFuel: row.checkin_fuel ?? "",
+    checkoutFuel: de(row.checkout_fuel ?? "Voll"),
+    checkinFuel: de(row.checkin_fuel ?? ""),
     rentalFee: p.rentalFee ?? "",
     depositAmount: p.depositAmount ?? "",
     depositReceived: p.depositReceived ?? false,

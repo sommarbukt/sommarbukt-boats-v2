@@ -6,11 +6,11 @@ import { dataUrlFromPath } from "./upload";
 const BRAND = [27, 42, 74] as const; // #1B2A4A
 
 const VIEW_LABELS: Record<string, string> = {
-  stb: "Starboard",
-  bb: "Port",
-  front: "Bow",
-  rear: "Stern",
-  top: "Top view",
+  stb: "Steuerbord",
+  bb: "Backbord",
+  front: "Bug",
+  rear: "Heck",
+  top: "Draufsicht",
 };
 
 const CURRENCY = "NOK";
@@ -33,7 +33,7 @@ function imagePlaceholder(doc: jsPDF, x: number, y: number, w: number, h: number
   doc.rect(x, y, w, h, "FD");
   doc.setFontSize(7);
   doc.setTextColor(140, 140, 140);
-  doc.text("Photo unavailable", x + w / 2, y + h / 2, { align: "center" });
+  doc.text("Foto nicht verfügbar", x + w / 2, y + h / 2, { align: "center" });
   doc.setTextColor(30, 30, 30);
 }
 
@@ -82,7 +82,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   doc.text("SOMMARBUKT", 15, 18);
   doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
-  doc.text("Boat Rental Agreement", 15, 26);
+  doc.text("Bootsmietvertrag", 15, 26);
   doc.text(`Ref: ${rental.id.slice(0, 8).toUpperCase()}`, 15, 33);
   doc.text(formatDate(rental.createdAt), w - 15, 26, { align: "right" });
 
@@ -90,52 +90,52 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   doc.setTextColor(30, 30, 30);
 
   // Guest info
-  y = section(doc, "Guest Information", y);
+  y = section(doc, "Gast", y);
   y = row(doc, "Name", rental.guestName, y);
-  y = row(doc, "Phone", rental.guestPhone, y);
-  y = row(doc, "Email", rental.guestEmail, y);
-  y = row(doc, "Nationality", rental.nationality, y);
-  y = row(doc, "ID Number", rental.idNumber, y);
-  y = row(doc, "Passengers", String(rental.passengerCount), y);
-  y = row(doc, "Boat Licence", rental.licenceNumber || "None", y);
-  y = row(doc, "Born before 1980", rental.bornBefore1980 ? "Yes" : "No", y);
+  y = row(doc, "Telefon", rental.guestPhone, y);
+  y = row(doc, "E-Mail", rental.guestEmail, y);
+  y = row(doc, "Nationalität", rental.nationality, y);
+  y = row(doc, "Ausweisnummer", rental.idNumber, y);
+  y = row(doc, "Personen an Bord", String(rental.passengerCount), y);
+  y = row(doc, "Bootsführerschein", rental.licenceNumber || "Keiner", y);
+  y = row(doc, "Vor 1980 geboren", rental.bornBefore1980 ? "Ja" : "Nein", y);
 
   y += 4;
-  y = section(doc, "Rental Details", y);
-  y = row(doc, "Boat", rental.boatName, y);
-  y = row(doc, "Hand-Over", formatDate(rental.checkoutDate), y);
-  y = row(doc, "Return Date", formatDate(rental.returnDate), y);
-  y = row(doc, "Fuel Level", rental.checkoutFuel, y);
+  y = section(doc, "Miete", y);
+  y = row(doc, "Boot", rental.boatName, y);
+  y = row(doc, "Übergabe", formatDate(rental.checkoutDate), y);
+  y = row(doc, "Rückgabe", formatDate(rental.returnDate), y);
+  y = row(doc, "Tankstand", rental.checkoutFuel, y);
 
   y += 4;
-  y = section(doc, "Safety Checklist", y);
+  y = section(doc, "Sicherheits-Check", y);
   Object.entries(rental.safetyChecklist).forEach(([item, checked]) => {
-    y = row(doc, item, checked ? "Yes" : "No", y);
+    y = row(doc, item, checked ? "Ja" : "Nein", y);
   });
 
   y += 4;
-  y = section(doc, "Deposit", y);
-  if (rental.rentalFee) y = row(doc, "Rental Fee", amount(rental.rentalFee), y);
-  y = row(doc, "Deposit", amount(rental.depositAmount), y);
-  y = row(doc, "Deposit Received", rental.depositReceived ? "Yes" : "No", y);
+  y = section(doc, "Kaution", y);
+  if (rental.rentalFee) y = row(doc, "Bootsmiete", amount(rental.rentalFee), y);
+  y = row(doc, "Kaution", amount(rental.depositAmount), y);
+  y = row(doc, "Kaution erhalten", rental.depositReceived ? "Ja" : "Nein", y);
 
   // ID photo — a recorded-but-unloadable photo still gets a placeholder so the
   // document shows that one was taken.
   if (rental.idPhotoPath || rental.idPhotoBackPath) {
     y = checkNewPage(doc, y, 60);
     y += 4;
-    y = section(doc, "ID Document", y);
+    y = section(doc, "Ausweis", y);
     if (rental.idPhotoPath) {
       drawImage(doc, idFront, "JPEG", 15, y, 60, 40);
       doc.setFontSize(7);
       doc.setTextColor(100, 100, 100);
-      doc.text("Front", 15, y + 43);
+      doc.text("Vorderseite", 15, y + 43);
     }
     if (rental.idPhotoBackPath) {
       drawImage(doc, idBack, "JPEG", 80, y, 60, 40);
       doc.setFontSize(7);
       doc.setTextColor(100, 100, 100);
-      doc.text("Back", 80, y + 43);
+      doc.text("Rückseite", 80, y + 43);
     }
     y += 48;
   }
@@ -143,7 +143,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   // Damage documentation
   y += 4;
   const checkoutResolved = await resolveDamages(rental.checkoutDamages ?? []);
-  y = damageSection(doc, "Pre-Existing Damage (Hand-Over)", checkoutResolved, y);
+  y = damageSection(doc, "Vorhandene Schäden (Übergabe)", checkoutResolved, y);
 
   // Terms & Conditions
   const cleanedTerms = (terms ?? "")
@@ -155,7 +155,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   if (cleanedTerms) {
     y = checkNewPage(doc, y, 20);
     y += 4;
-    y = section(doc, "Terms & Conditions", y);
+    y = section(doc, "Mietbedingungen", y);
     doc.setFontSize(7.5);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(60, 60, 60);
@@ -171,7 +171,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   // Signature
   y = checkNewPage(doc, y, 50);
   y += 4;
-  y = section(doc, "Agreement", y);
+  y = section(doc, "Bestätigung", y);
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
 
@@ -182,15 +182,15 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
     .map(([item]) => item);
 
   const confirmation = unchecked.length === 0
-    ? "The guest confirms acceptance of the rental terms, liability waiver, and safety briefing."
-    : "The guest confirms acceptance of the rental terms and liability waiver.";
+    ? "Der Gast bestätigt die Mietbedingungen, den Haftungsausschluss und die Sicherheitseinweisung."
+    : "Der Gast bestätigt die Mietbedingungen und den Haftungsausschluss.";
   doc.text(confirmation, 15, y);
   y += 5;
 
   if (unchecked.length > 0) {
     doc.setTextColor(150, 60, 60);
     const note = doc.splitTextToSize(
-      `Not confirmed at hand-over: ${unchecked.join(", ")}.`,
+      `Bei der Übergabe nicht bestätigt: ${unchecked.join(", ")}.`,
       180
     );
     for (const line of note) {
@@ -228,28 +228,28 @@ export async function generateReturnPDF(rental: Rental): Promise<jsPDF> {
   doc.text("SOMMARBUKT", 15, 18);
   doc.setFontSize(11);
   doc.setFont("helvetica", "normal");
-  doc.text("Boat Return Report", 15, 26);
+  doc.text("Rückgabeprotokoll", 15, 26);
   doc.text(`Ref: ${rental.id.slice(0, 8).toUpperCase()}`, 15, 33);
   doc.text(formatDate(rental.actualReturn || new Date().toISOString()), w - 15, 26, { align: "right" });
 
   y = 50;
   doc.setTextColor(30, 30, 30);
 
-  y = section(doc, "Rental Reference", y);
-  y = row(doc, "Guest", rental.guestName, y);
-  y = row(doc, "Boat", rental.boatName, y);
-  y = row(doc, "Hand-Over", formatDate(rental.checkoutDate), y);
-  y = row(doc, "Returned", formatDate(rental.actualReturn), y);
+  y = section(doc, "Miete", y);
+  y = row(doc, "Gast", rental.guestName, y);
+  y = row(doc, "Boot", rental.boatName, y);
+  y = row(doc, "Übergabe", formatDate(rental.checkoutDate), y);
+  y = row(doc, "Zurückgegeben", formatDate(rental.actualReturn), y);
 
   y += 4;
-  y = section(doc, "Return Condition", y);
-  y = row(doc, "Fuel Level", rental.checkinFuel, y);
+  y = section(doc, "Zustand bei Rückgabe", y);
+  y = row(doc, "Tankstand", rental.checkinFuel, y);
 
   y += 4;
-  y = section(doc, "Deposit Resolution", y);
-  y = row(doc, "Deposit Amount", amount(rental.depositAmount), y);
-  y = row(doc, "Returned", rental.depositReturned ? "Yes" : "No", y);
-  if (rental.depositDeduction) y = row(doc, "Deduction", amount(rental.depositDeduction), y);
+  y = section(doc, "Kaution", y);
+  y = row(doc, "Betrag", amount(rental.depositAmount), y);
+  y = row(doc, "Zurückgezahlt", rental.depositReturned ? "Ja" : "Nein", y);
+  if (rental.depositDeduction) y = row(doc, "Abzug", amount(rental.depositDeduction), y);
 
   const checkoutResolved = await resolveDamages(rental.checkoutDamages ?? []);
   const checkinResolved = await resolveDamages(rental.checkinDamages ?? []);
@@ -257,12 +257,12 @@ export async function generateReturnPDF(rental: Rental): Promise<jsPDF> {
   // Pre-existing damages (from hand-over) for reference
   if ((rental.checkoutDamages ?? []).length > 0) {
     y += 4;
-    y = damageSection(doc, "Pre-Existing Damage (Hand-Over Reference)", checkoutResolved, y);
+    y = damageSection(doc, "Vorhandene Schäden (laut Übergabe)", checkoutResolved, y);
   }
 
   // New damages found at return
   y += 4;
-  y = damageSection(doc, "New Damage Found at Return", checkinResolved, y);
+  y = damageSection(doc, "Neue Schäden bei Rückgabe", checkinResolved, y);
 
   footer(doc);
   return doc;
@@ -275,7 +275,7 @@ function damageSection(doc: jsPDF, title: string, damages: ResolvedDamage[], y: 
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(100, 100, 100);
-    doc.text("No damage documented.", 15, y);
+    doc.text("Keine Schäden dokumentiert.", 15, y);
     return y + 8;
   }
 
@@ -291,7 +291,7 @@ function damageSection(doc: jsPDF, title: string, damages: ResolvedDamage[], y: 
     doc.setFont("helvetica", "bold");
     doc.setTextColor(50, 50, 50);
     const viewLabel = VIEW_LABELS[viewKey] ?? viewKey;
-    doc.text(`${viewLabel} — ${viewDamages.length} damage${viewDamages.length !== 1 ? "s" : ""}`, 15, y);
+    doc.text(`${viewLabel} - ${viewDamages.length} ${viewDamages.length === 1 ? "Schaden" : "Schäden"}`, 15, y);
     y += 6;
 
     for (let i = 0; i < viewDamages.length; i++) {
@@ -369,8 +369,8 @@ function footer(doc: jsPDF): void {
     doc.setPage(i);
     doc.setFontSize(7);
     doc.setTextColor(150, 150, 150);
-    doc.text("Sommarbukt - 9030 Sjursnes, Troms, Norway - hello@sommarbukt.no", w / 2, 290, { align: "center" });
+    doc.text("Sommarbukt - 9030 Sjursnes, Troms, Norwegen - info@sommarbukt.no", w / 2, 290, { align: "center" });
     // Page numbers make it provable that a multi-page contract is complete.
-    doc.text(`Page ${i} of ${pages}`, w - 15, 290, { align: "right" });
+    doc.text(`Seite ${i} von ${pages}`, w - 15, 290, { align: "right" });
   }
 }

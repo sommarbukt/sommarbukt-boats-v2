@@ -33,7 +33,7 @@ export function isQuotaExceededError(error: unknown) {
 }
 
 export function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "An unknown error occurred.";
+  return error instanceof Error ? error.message : "Ein unbekannter Fehler ist aufgetreten.";
 }
 
 export function sanitizeFilename(name: string): string {
@@ -49,7 +49,7 @@ export function sanitizeFilename(name: string): string {
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read the PDF file for email."));
+    reader.onerror = () => reject(new Error("Das PDF für die E-Mail konnte nicht gelesen werden."));
     reader.onload = () => {
       const result = String(reader.result || "");
       const comma = result.indexOf(",");

@@ -42,12 +42,12 @@ export default function SignaturePad({ value, onChange }: Props) {
         />
         {!signed && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-gray-400 text-lg">Sign here</span>
+            <span className="text-gray-400 text-lg">Hier unterschreiben</span>
           </div>
         )}
       </div>
       <Button variant="ghost" size="sm" onClick={clear} type="button">
-        <RotateCcw className="w-4 h-4 mr-2" /> Clear
+        <RotateCcw className="w-4 h-4 mr-2" /> Löschen
       </Button>
     </div>
   );

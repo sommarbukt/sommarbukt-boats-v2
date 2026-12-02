@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ error: "Invalid email request." }, { status: 400 });
+      return NextResponse.json({ error: "Ungültige E-Mail-Anfrage." }, { status: 400 });
     }
 
     const { to, subject, html, pdfBase64, pdfFilename } = body as Record<string, unknown>;
@@ -29,22 +29,22 @@ export async function POST(req: NextRequest) {
     const attachment = typeof pdfBase64 === "string" ? pdfBase64 : "";
 
     if (!isValidEmail(recipient) || /[,;\r\n]/.test(recipient)) {
-      return NextResponse.json({ error: "Guest email address is invalid." }, { status: 400 });
+      return NextResponse.json({ error: "Die E-Mail-Adresse des Gastes ist ungültig." }, { status: 400 });
     }
 
     if (!mailSubject.startsWith("Sommarbukt") || mailSubject.length > 200 || /[\r\n]/.test(mailSubject)) {
-      return NextResponse.json({ error: "Email subject is invalid." }, { status: 400 });
+      return NextResponse.json({ error: "Der E-Mail-Betreff ist ungültig." }, { status: 400 });
     }
 
     if (!mailHtml || mailHtml.length > MAX_HTML_LENGTH) {
-      return NextResponse.json({ error: "Email content is invalid or too large." }, { status: 400 });
+      return NextResponse.json({ error: "Der E-Mail-Inhalt ist ungültig oder zu groß." }, { status: 400 });
     }
 
     if (attachment.length > MAX_PDF_BASE64_LENGTH) {
       return NextResponse.json({ error: PDF_TOO_LARGE }, { status: 413 });
     }
     if (!attachment || !/^[A-Za-z0-9+/=]+$/.test(attachment)) {
-      return NextResponse.json({ error: "PDF attachment is invalid." }, { status: 400 });
+      return NextResponse.json({ error: "Der PDF-Anhang ist ungültig." }, { status: 400 });
     }
 
     const safeFilename = sanitizePdfFilename(pdfFilename);
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     const port = Number(process.env.SMTP_PORT) || 587;
 
     if (!host || !smtpUser || !smtpPass) {
-      return NextResponse.json({ error: "SMTP settings are incomplete." }, { status: 500 });
+      return NextResponse.json({ error: "Die SMTP-Einstellungen sind unvollständig." }, { status: 500 });
     }
 
     const transporter = nodemailer.createTransport({
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     });
 
     await transporter.sendMail({
-      from: `"Sommarbukt Boats" <${smtpUser}>`,
+      from: `"Sommarbukt" <${smtpUser}>`,
       to: recipient,
       subject: mailSubject,
       html: mailHtml,
@@ -85,14 +85,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error("Email error:", error);
-    return NextResponse.json({ error: "Email could not be sent." }, { status: 500 });
+    return NextResponse.json({ error: "Die E-Mail konnte nicht gesendet werden." }, { status: 500 });
   }
 }
 
-const PDF_TOO_LARGE = "The PDF is too large to email (too many photos). Please download it and send it manually.";
+const PDF_TOO_LARGE = "Das PDF ist zu groß für eine E-Mail (zu viele Fotos). Bitte herunterladen und selbst verschicken.";
 
 function sanitizePdfFilename(value: unknown) {
-  const fallback = "sommarbukt-rental.pdf";
+  const fallback = "sommarbukt-miete.pdf";
   if (typeof value !== "string" || !value.trim()) return fallback;
 
   const cleaned = value

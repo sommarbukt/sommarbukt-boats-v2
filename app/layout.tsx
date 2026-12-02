@@ -3,8 +3,8 @@ import "./globals.css";
 import LegacyCleanup from "@/components/legacy-cleanup";
 
 export const metadata: Metadata = {
-  title: "Sommarbukt Boats",
-  description: "Boat Rental Management",
+  title: "Sommarbukt Boote",
+  description: "Bootsverleih",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Sommarbukt" },
 };
@@ -18,7 +18,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="de">
       <head>
         <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />

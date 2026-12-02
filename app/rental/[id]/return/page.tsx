@@ -96,7 +96,7 @@ export default function ReturnWizard() {
       setStep(2);
     } catch (error) {
       alert(saved
-        ? `The return is saved, but the PDF could not be created: ${getErrorMessage(error)} Tap "Complete Return" again to retry.`
+        ? `Die Rückgabe ist gespeichert, aber das PDF konnte nicht erstellt werden: ${getErrorMessage(error)} Tippe noch einmal auf „Rückgabe abschließen“.`
         : getErrorMessage(error));
     } finally {
       setSaving(false);
@@ -108,7 +108,7 @@ export default function ReturnWizard() {
     const url = URL.createObjectURL(pdfBlob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sommarbukt-return-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`;
+    a.download = `sommarbukt-rueckgabe-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -123,19 +123,19 @@ export default function ReturnWizard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: rental.guestEmail,
-          subject: `Sommarbukt Boat Return Report - ${rental.boatName}`,
-          html: `<p>Dear ${escapeHtml(rental.guestName)},</p><p>Your boat has been returned. Please find the return report attached.</p><p>We hope you enjoyed your time on the water.</p><p>Warm regards,<br>Sommarbukt Team</p>`,
+          subject: `Sommarbukt Rückgabeprotokoll - ${rental.boatName}`,
+          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>dein Boot ist zurück. Im Anhang findest du das Rückgabeprotokoll.</p><p>Wir hoffen, ihr hattet eine gute Zeit auf dem Fjord. Schick uns gern deine Fangfotos!</p><p>Viele Grüße<br>Dein Sommarbukt-Team</p>`,
           pdfBase64: base64,
-          pdfFilename: `sommarbukt-return-${rental.id.slice(0, 8)}.pdf`,
+          pdfFilename: `sommarbukt-rueckgabe-${rental.id.slice(0, 8)}.pdf`,
         }),
       });
       if (res.ok) setSent(true);
       else {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || (res.status === 413 ? "The PDF is too large to email." : "Email could not be sent."));
+        throw new Error(data?.error || (res.status === 413 ? "Das PDF ist zu groß für eine E-Mail." : "Die E-Mail konnte nicht gesendet werden."));
       }
     } catch (error) {
-      alert(`${getErrorMessage(error)} You can still download the PDF and share it manually.`);
+      alert(`${getErrorMessage(error)} Du kannst das PDF herunterladen und selbst verschicken.`);
     } finally {
       setSending(false);
     }
@@ -153,8 +153,8 @@ export default function ReturnWizard() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="text-xl font-bold">Return — {rental.guestName}</h1>
-          {step < 2 && <p className="text-sm text-gray-500">Step {step + 1} of 2</p>}
+          <h1 className="text-xl font-bold">Rückgabe · {rental.guestName}</h1>
+          {step < 2 && <p className="text-sm text-gray-500">Schritt {step + 1} von 2</p>}
         </div>
       </div>
 
@@ -176,9 +176,9 @@ export default function ReturnWizard() {
               onChange={damages => update({ checkinDamages: damages })}
               onRepaired={refreshBoatDamages}
             />
-            <Field label="Fuel Level on Return">
+            <Field label="Tankstand bei Rückgabe">
               <Select value={rental.checkinFuel} onChange={e => update({ checkinFuel: e.target.value })}>
-                <option value="">Select...</option>
+                <option value="">Wählen…</option>
                 {FUEL_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
               </Select>
             </Field>
@@ -187,24 +187,24 @@ export default function ReturnWizard() {
 
         {step === 1 && (
           <div className="space-y-5 pb-24">
-            <p className="text-sm text-gray-500">Resolve the security deposit.</p>
+            <p className="text-sm text-gray-500">Kaution abrechnen.</p>
 
             <div className="p-4 bg-gray-50 rounded-xl">
-              <div className="text-sm text-gray-500">Deposit held</div>
+              <div className="text-sm text-gray-500">Kaution erhalten</div>
               <div className="text-xl font-bold">{rental.depositAmount || "—"}</div>
             </div>
 
             {!hasDamage ? (
-              <Checkbox checked={rental.depositReturned} onChange={v => update({ depositReturned: v })} label="Full deposit returned to guest" />
+              <Checkbox checked={rental.depositReturned} onChange={v => update({ depositReturned: v })} label="Kaution vollständig zurückgezahlt" />
             ) : (
               <div className="space-y-4">
                 <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-                  {(rental.checkinDamages ?? []).length} new damage{(rental.checkinDamages ?? []).length !== 1 ? "s" : ""} documented at return.
+                  {(rental.checkinDamages ?? []).length} {(rental.checkinDamages ?? []).length === 1 ? "neuer Schaden" : "neue Schäden"} bei der Rückgabe dokumentiert.
                 </p>
-                <Field label="Deduction Amount">
-                  <Input value={rental.depositDeduction} onChange={e => update({ depositDeduction: e.target.value })} placeholder="e.g. 1500 NOK" />
+                <Field label="Abzug">
+                  <Input value={rental.depositDeduction} onChange={e => update({ depositDeduction: e.target.value })} placeholder="z. B. 1500 NOK" />
                 </Field>
-                <Checkbox checked={rental.depositReturned} onChange={v => update({ depositReturned: v })} label="Remaining deposit returned" />
+                <Checkbox checked={rental.depositReturned} onChange={v => update({ depositReturned: v })} label="Restliche Kaution zurückgezahlt" />
               </div>
             )}
           </div>
@@ -216,18 +216,18 @@ export default function ReturnWizard() {
               <CheckCircle className="w-10 h-10 text-green-600" />
             </div>
             <div>
-              <h2 className="text-2xl font-bold">Return Complete</h2>
+              <h2 className="text-2xl font-bold">Rückgabe abgeschlossen</h2>
               <p className="text-gray-500 mt-1">{rental.guestName} — {rental.boatName}</p>
-              <p className="text-sm text-gray-400 mt-1">Returned {formatDate(rental.actualReturn)}</p>
+              <p className="text-sm text-gray-400 mt-1">Zurückgegeben {formatDate(rental.actualReturn)}</p>
             </div>
             <div className="space-y-3 max-w-sm mx-auto">
-              <Button size="lg" onClick={downloadPDF}><Download className="w-5 h-5 mr-2" /> Download Return PDF</Button>
+              <Button size="lg" onClick={downloadPDF}><Download className="w-5 h-5 mr-2" /> Rückgabe-PDF herunterladen</Button>
               {rental.guestEmail && (
                 <Button size="lg" variant={sent ? "secondary" : "primary"} onClick={sendEmail} disabled={sending || sent}>
-                  <Send className="w-5 h-5 mr-2" /> {sent ? "Sent ✓" : sending ? "Sending..." : `Email to ${rental.guestEmail}`}
+                  <Send className="w-5 h-5 mr-2" /> {sent ? "Gesendet ✓" : sending ? "Wird gesendet…" : `An ${rental.guestEmail} senden`}
                 </Button>
               )}
-              <Button size="lg" variant="secondary" onClick={() => router.push("/")}>Back to Dashboard</Button>
+              <Button size="lg" variant="secondary" onClick={() => router.push("/")}>Zur Übersicht</Button>
             </div>
           </div>
         )}
@@ -238,16 +238,16 @@ export default function ReturnWizard() {
           <div className="max-w-3xl mx-auto flex gap-3">
             {step > 0 && (
               <Button variant="secondary" size="lg" onClick={() => setStep(s => s - 1)} className="w-auto px-6">
-                <ArrowLeft className="w-4 h-4 mr-2" /> Back
+                <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
               </Button>
             )}
             {step < 1 ? (
               <Button size="lg" onClick={() => setStep(1)} disabled={!canNext()} className="flex-1 w-auto">
-                Next <ArrowRight className="w-4 h-4 ml-2" />
+                Weiter <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
               <Button size="lg" onClick={complete} disabled={!canNext() || saving} className="flex-1 w-auto">
-                {saving ? "Saving…" : <>Complete Return <Check className="w-4 h-4 ml-2" /></>}
+                {saving ? "Speichern…" : <>Rückgabe abschließen <Check className="w-4 h-4 ml-2" /></>}
               </Button>
             )}
           </div>

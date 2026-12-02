@@ -46,9 +46,9 @@ describe("rental <-> row", () => {
     licencePhotoPath: "", bornBefore1980: false,
     boatId: "b1", boatName: "Tind",
     checkoutDate: "2026-06-04T11:00:00.000Z", returnDate: "2026-06-05T11:00:00.000Z",
-    actualReturn: "", safetyChecklist: { "Key handed over": true },
+    actualReturn: "", safetyChecklist: { "Schlüssel übergeben": true },
     checkoutDamages: [], checkinDamages: [],
-    checkoutFuel: "Full", checkinFuel: "",
+    checkoutFuel: "Voll", checkinFuel: "",
     rentalFee: "3100 NOK", depositAmount: "5000 NOK", depositReceived: true,
     depositReturned: false, depositDeduction: "", signaturePath: "signatures/r1.png",
   };
@@ -91,6 +91,22 @@ describe("rental <-> row", () => {
     const rebuilt = rowWithDamagesToRental(row);
     expect(rebuilt).toEqual({ ...rental, checkoutDamages: [out], checkinDamages: [back] });
     expect(rowWithDamagesToRental({ ...rentalToRow(rental), damages: null })).toEqual(rental);
+  });
+});
+
+describe("legacy English values", () => {
+  it("rowToRental shows old English checklist keys and fuel levels in German", () => {
+    const row = { id: "r1", safety_checklist: { "Fire extinguisher": true, "Key handed over": false, "Feuerlöscher extra": true }, checkout_fuel: "Full", checkin_fuel: "Half" };
+    const r = rowToRental(row, [], []);
+    expect(r.safetyChecklist).toEqual({ "Feuerlöscher": true, "Schlüssel übergeben": false, "Feuerlöscher extra": true });
+    expect(r.checkoutFuel).toBe("Voll");
+    expect(r.checkinFuel).toBe("Halb");
+  });
+  it("keeps German and unknown values unchanged", () => {
+    const r = rowToRental({ id: "r1", safety_checklist: { "Foo": false }, checkout_fuel: "3/4", checkin_fuel: "" }, [], []);
+    expect(r.safetyChecklist).toEqual({ "Foo": false });
+    expect(r.checkoutFuel).toBe("3/4");
+    expect(r.checkinFuel).toBe("");
   });
 });
 

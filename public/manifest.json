@@ -1,7 +1,7 @@
 {
-  "name": "Sommarbukt Boats",
-  "short_name": "Boats",
-  "description": "Sommarbukt Boat Rental Management",
+  "name": "Sommarbukt Boote",
+  "short_name": "Boote",
+  "description": "Sommarbukt Bootsverleih",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

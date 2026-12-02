@@ -19,7 +19,7 @@ export async function uploadDataUrl(dataUrl: string, bucket: Bucket, path: strin
     contentType: blob.type,
     upsert: true,
   });
-  if (error) throw new Error(`Could not upload image: ${error.message}`);
+  if (error) throw new Error(`Bild konnte nicht hochgeladen werden: ${error.message}`);
   return `${bucket}/${path}`;
 }
 
@@ -34,7 +34,7 @@ export async function getSignedUrl(fullPath: string, expiresInSec = 3600): Promi
   const supabase = createClient();
   const { bucket, path } = splitPath(fullPath);
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresInSec);
-  if (error) throw new Error(`Could not load image: ${error.message}`);
+  if (error) throw new Error(`Bild konnte nicht geladen werden: ${error.message}`);
   return data.signedUrl;
 }
 
@@ -43,11 +43,11 @@ export async function dataUrlFromPath(fullPath: string): Promise<string> {
   if (!fullPath) return "";
   const url = await getSignedUrl(fullPath, 600);
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not load stored image (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(`Gespeichertes Bild konnte nicht geladen werden (HTTP ${res.status}).`);
   const blob = await res.blob();
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read stored image."));
+    reader.onerror = () => reject(new Error("Gespeichertes Bild konnte nicht gelesen werden."));
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(blob);
   });
