@@ -4,15 +4,19 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getErrorMessage } from "@/lib/utils";
 import Button from "@/components/ui/button";
+import { List, Row } from "@/components/ui/list";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  async function signIn() {
+  async function signIn(e: React.FormEvent) {
+    e.preventDefault();
     setBusy(true);
+    setError("");
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -20,23 +24,31 @@ export default function LoginPage() {
       router.push("/");
       router.refresh();
     } catch (e) {
-      alert(getErrorMessage(e));
+      setError(getErrorMessage(e));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-center max-w-sm mx-auto px-6 space-y-5">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold tracking-tight">SOMMARBUKT</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Bootsverleih · Team-Login</p>
+    <form onSubmit={signIn} className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-6 px-8">
+      <div className="mb-4 flex flex-col items-center gap-4 text-center">
+        <img src="/brand/logo-icon.svg" alt="" className="h-20 w-20" />
+        <div>
+          <h1 className="text-[34px] font-extrabold tracking-[-0.03em]">Sommarbukt Boote</h1>
+          <p className="mt-1 text-[17px] text-ink-2">Team-Login</p>
+        </div>
       </div>
-      <input className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50" type="email" placeholder="E-Mail" value={email} onChange={e => setEmail(e.target.value)} />
-      <input className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50" type="password" placeholder="Passwort" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && signIn()} />
-      <Button size="lg" onClick={signIn} disabled={busy || !email || !password}>
-        {busy ? "Anmelden…" : "Anmelden"}
-      </Button>
-    </div>
+      <List>
+        <Row label="E-Mail" htmlFor="l-mail">
+          <input id="l-mail" className="row-input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} />
+        </Row>
+        <Row label="Passwort" htmlFor="l-pass">
+          <input id="l-pass" className="row-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
+        </Row>
+      </List>
+      {error && <p className="text-center text-[16px] text-danger" role="alert">{error}</p>}
+      <Button type="submit" size="lg" disabled={busy || !email || !password}>{busy ? "Anmelden…" : "Anmelden"}</Button>
+    </form>
   );
 }

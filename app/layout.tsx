@@ -1,31 +1,34 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import LegacyCleanup from "@/components/legacy-cleanup";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Sommarbukt Boote",
   description: "Bootsverleih",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Sommarbukt" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Sommarbukt" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#1B2A4A",
+  themeColor: "#E9EEF4",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de">
+    <html lang="de" className={inter.variable}>
       <head>
         <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
       </head>
-      <body className="bg-white text-gray-900 min-h-screen">
+      <body className="font-sans">
         <LegacyCleanup />
-        <div className="max-w-3xl mx-auto px-4 pb-20">{children}</div>
+        <main className="mx-auto flex h-[100dvh] max-w-3xl flex-col">{children}</main>
       </body>
     </html>
   );

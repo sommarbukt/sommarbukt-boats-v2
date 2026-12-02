@@ -43,14 +43,14 @@ describe("rental <-> row", () => {
     guestName: "Jane", guestPhone: "+49", guestEmail: "j@e.com",
     nationality: "DE", idNumber: "X1", idPhotoPath: "id-photos/r1/front.jpg",
     idPhotoBackPath: "", passengerCount: 2, hasLicence: true, licenceNumber: "L1",
-    licencePhotoPath: "", bornBefore1980: false,
+    licencePhotoPath: "", birthYear: "1985", bornBefore1980: false,
     boatId: "b1", boatName: "Tind",
     checkoutDate: "2026-06-04T11:00:00.000Z", returnDate: "2026-06-05T11:00:00.000Z",
     actualReturn: "", safetyChecklist: { "Schlüssel übergeben": true },
     checkoutDamages: [], checkinDamages: [],
     checkoutFuel: "Voll", checkinFuel: "",
     rentalFee: "3100 NOK", depositAmount: "5000 NOK", depositReceived: true,
-    depositReturned: false, depositDeduction: "", signaturePath: "signatures/r1.png",
+    depositReturned: false, depositDeduction: "", depositDeductionReason: "", signaturePath: "signatures/r1.png",
   };
   it("rentalToRow groups guest/payment and excludes damages", () => {
     const row = rentalToRow(rental);
@@ -60,11 +60,11 @@ describe("rental <-> row", () => {
     expect(row.guest).toEqual({
       guestName: "Jane", guestPhone: "+49", guestEmail: "j@e.com",
       nationality: "DE", idNumber: "X1", passengerCount: 2,
-      hasLicence: true, licenceNumber: "L1", bornBefore1980: false,
+      hasLicence: true, licenceNumber: "L1", birthYear: "1985", bornBefore1980: false,
     });
     expect(row.payment).toEqual({
       rentalFee: "3100 NOK", depositAmount: "5000 NOK", depositReceived: true,
-      depositReturned: false, depositDeduction: "",
+      depositReturned: false, depositDeduction: "", depositDeductionReason: "",
     });
     expect(row.signature_path).toBe("signatures/r1.png");
     expect("checkoutDamages" in row).toBe(false);

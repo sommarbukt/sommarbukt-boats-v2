@@ -1,54 +1,55 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import SignatureCanvas from "react-signature-canvas";
-import Button from "@/components/ui/button";
-import { RotateCcw } from "lucide-react";
 
 interface Props {
   value: string;
   onChange: (dataUrl: string) => void;
+  name: string;
 }
 
-export default function SignaturePad({ value, onChange }: Props) {
+/** Fills its parent. A restored draft signature is redrawn so the guest sees what will be saved. */
+export default function SignaturePad({ value, onChange, name }: Props) {
   const sigRef = useRef<SignatureCanvas>(null);
-  const [signed, setSigned] = useState(!!value);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  useEffect(() => {
+    const redraw = () => { if (valueRef.current && sigRef.current?.isEmpty()) sigRef.current.fromDataURL(valueRef.current); };
+    redraw();
+    // The library clears the canvas on every window resize (Android URL bar, keyboard); put the signature back.
+    const onResize = () => setTimeout(redraw, 0);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const clear = () => {
     sigRef.current?.clear();
-    setSigned(false);
     onChange("");
   };
 
   const handleEnd = () => {
-    if (sigRef.current && !sigRef.current.isEmpty()) {
-      setSigned(true);
-      onChange(sigRef.current.toDataURL("image/png"));
-    }
+    if (sigRef.current && !sigRef.current.isEmpty()) onChange(sigRef.current.toDataURL("image/png"));
   };
 
   return (
-    <div className="space-y-3">
-      <div className="relative">
+    <div className="glass flex min-h-[220px] flex-1 flex-col gap-3 p-5">
+      <div className="flex items-center justify-between text-[18px]">
+        <span className="font-semibold">Unterschrift {name}</span>
+        <button type="button" onClick={clear} className="font-semibold text-fjord">Löschen</button>
+      </div>
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-white/85">
         <SignatureCanvas
           ref={sigRef}
-          canvasProps={{
-            className: `signature-canvas w-full ${signed ? "signed" : ""}`,
-            style: { height: 200 },
-          }}
-          penColor="#1A1A1A"
+          canvasProps={{ className: "absolute inset-0 h-full w-full touch-none", "aria-label": "Unterschriftsfeld" } as React.CanvasHTMLAttributes<HTMLCanvasElement>}
+          penColor="#0B1426"
           minWidth={1.5}
           maxWidth={3}
           onEnd={handleEnd}
         />
-        {!signed && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-gray-400 text-lg">Hier unterschreiben</span>
-          </div>
-        )}
+        <div className="pointer-events-none absolute inset-x-10 bottom-11 border-t-[1.5px] border-ink/20" />
+        {!value && <span className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[15px] text-ink-3">Hier unterschreiben</span>}
       </div>
-      <Button variant="ghost" size="sm" onClick={clear} type="button">
-        <RotateCcw className="w-4 h-4 mr-2" /> Löschen
-      </Button>
     </div>
   );
 }

@@ -1,24 +1,28 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getRentals } from "@/lib/storage";
-import { Rental } from "@/lib/types";
-import { formatDate, getErrorMessage } from "@/lib/utils";
-import Button from "@/components/ui/button";
-import { Plus, Ship, ArrowRight, Clock, CheckCircle2, Search, Settings, LogOut } from "lucide-react";
+import { getBoats, getRentals } from "@/lib/storage";
+import { Boat, Rental } from "@/lib/types";
+import { cn, formatNok, formatShortDate, formatWeekdayTime, getErrorMessage, parseNok } from "@/lib/utils";
+import Button, { IconButton } from "@/components/ui/button";
+import Sheet from "@/components/ui/sheet";
+import { ChevronRight, LogOut, MoreHorizontal, Search, Settings, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Dashboard() {
   const router = useRouter();
   const [rentals, setRentals] = useState<Rental[]>([]);
-  const [search, setSearch] = useState("");
-
+  const [boats, setBoats] = useState<Boat[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
-        setRentals(await getRentals());
+        const [b, r] = await Promise.all([getBoats(), getRentals()]);
+        setBoats(b);
+        setRentals(r);
       } catch (error) {
         alert(getErrorMessage(error));
       } finally {
@@ -37,119 +41,125 @@ export default function Dashboard() {
     window.location.href = "/login";
   };
 
-  const active = rentals.filter(r => r.status === "active");
-  const completed = rentals.filter(r => r.status === "completed");
-  const filtered = search
-    ? rentals.filter(r => r.guestName.toLowerCase().includes(search.toLowerCase()) || r.boatName.toLowerCase().includes(search.toLowerCase()))
-    : null;
+  const list = useMemo(() => {
+    if (search === null) return rentals.filter(r => r.status === "completed");
+    const q = search.trim().toLowerCase();
+    return rentals.filter(r => !q || r.guestName.toLowerCase().includes(q) || r.boatName.toLowerCase().includes(q));
+  }, [rentals, search]);
+
+  const today = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="py-8 space-y-8">
-      {loading && <p className="text-center text-gray-400 py-20">Lädt…</p>}
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">SOMMARBUKT</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Bootsverleih</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={logout} aria-label="Abmelden" title="Abmelden" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><LogOut className="w-5 h-5 text-gray-500" /></button>
-          <button onClick={() => router.push("/config")} aria-label="Einstellungen" title="Einstellungen" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><Settings className="w-5 h-5 text-gray-500" /></button>
-          <Button size="md" onClick={() => router.push("/rental/new")}>
-            <Plus className="w-5 h-5 mr-2" /> Neue Miete
-          </Button>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
+        <img src="/brand/logo-icon.svg" alt="Sommarbukt" className="h-12 w-12" />
+        <div className="flex gap-2.5">
+          <IconButton label="Suchen" onClick={() => setSearch(search === null ? "" : null)}>
+            {search === null ? <Search className="h-5 w-5" /> : <X className="h-5 w-5" />}
+          </IconButton>
+          <IconButton label="Mehr" onClick={() => setMenu(true)}><MoreHorizontal className="h-5 w-5" /></IconButton>
         </div>
       </div>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard label="Unterwegs" value={active.length} icon={<Ship className="w-5 h-5" />} />
-        <StatCard label="Heute" value={rentals.filter(r => r.createdAt.startsWith(new Date().toISOString().slice(0, 10))).length} icon={<Clock className="w-5 h-5" />} />
-        <StatCard label="Abgeschlossen" value={completed.length} icon={<CheckCircle2 className="w-5 h-5" />} />
-      </div>
+      <h1 className="px-5 pt-4 text-[34px] font-extrabold leading-tight tracking-[-0.035em] sm:px-8 sm:pt-6 sm:text-[44px]">Boote</h1>
+      <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">{today}</p>
 
-      {/* Active Rentals */}
-      {active.length > 0 && (
-        <div>
-          <h2 className="text-lg font-semibold mb-3">Unterwegs</h2>
-          <div className="space-y-3">
-            {active.map(r => (
-              <RentalCard key={r.id} rental={r} onClick={() => router.push(`/rental/${r.id}`)} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Search */}
-      <div>
-        <div className="relative mb-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <input
-            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-base focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
-            placeholder="Mieten suchen…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-        </div>
-
-        {filtered && (
-          <div className="space-y-2">
-            {filtered.length === 0 && <p className="text-gray-400 text-center py-6">Keine Treffer</p>}
-            {filtered.map(r => (
-              <RentalCard key={r.id} rental={r} onClick={() => router.push(`/rental/${r.id}`)} compact />
+      {/* Fits the tablet without scrolling; scrolls only where the screen is smaller than the content. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 sm:gap-5 sm:px-8 sm:pb-8 [&>*]:shrink-0">
+        {search === null && (
+          <div className={cn("grid grid-cols-1 gap-3 sm:gap-4", boats.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+            {loading && [0, 1].map(i => <div key={i} className="glass h-24 animate-pulse sm:h-[340px]" />)}
+            {boats.map(b => (
+              <BoatTile key={b.id} boat={b} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
             ))}
           </div>
         )}
-      </div>
 
-      {/* Recent Completed */}
-      {!search && completed.length > 0 && (
-        <div>
-          <h2 className="text-lg font-semibold mb-3">Zuletzt abgeschlossen</h2>
-          <div className="space-y-2">
-            {completed.slice(0, 10).map(r => (
-              <RentalCard key={r.id} rental={r} onClick={() => router.push(`/rental/${r.id}`)} compact />
-            ))}
+        {search === null ? (
+          <h2 className="px-1 pt-2 text-[20px] font-bold tracking-tight sm:text-[22px]">Zuletzt zurück</h2>
+        ) : (
+          <div className="glass flex shrink-0 items-center gap-3 px-5">
+            <Search className="h-5 w-5 text-ink-3" />
+            <input
+              autoFocus
+              aria-label="Mieten suchen"
+              className="row-input h-16"
+              placeholder="Name oder Boot"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
           </div>
-        </div>
-      )}
+        )}
 
-      {!loading && rentals.length === 0 && (
-        <div className="text-center py-20">
-          <Ship className="w-16 h-16 text-gray-200 mx-auto mb-4" />
-          <p className="text-gray-400 text-lg">Noch keine Mieten</p>
-          <p className="text-gray-400 text-sm mt-1">Tippe auf „Neue Miete“, um loszulegen</p>
+        <div className="glass min-h-[220px] flex-1 !shrink divide-y divide-ink/[.07] overflow-y-auto">
+          {!loading && list.length === 0 && (
+            <p className="px-6 py-6 text-[17px] text-ink-3">{search ? "Keine Treffer" : "Noch keine abgeschlossenen Mieten"}</p>
+          )}
+          {list.map(r => <RentalRow key={r.id} rental={r} onClick={() => router.push(`/rental/${r.id}`)} />)}
         </div>
+      </div>
+
+      {menu && (
+        <Sheet title="Mehr" onClose={() => setMenu(false)}>
+          <div className="glass divide-y divide-ink/[.07] overflow-hidden">
+            <button type="button" onClick={() => router.push("/config")} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium hover:bg-white/40">
+              <Settings className="h-5 w-5 text-ink-2" /> Einstellungen <ChevronRight className="ml-auto h-5 w-5 text-ink-3" />
+            </button>
+            <button type="button" onClick={logout} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium text-danger hover:bg-white/40">
+              <LogOut className="h-5 w-5" /> Abmelden
+            </button>
+          </div>
+        </Sheet>
       )}
     </div>
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function BoatTile({ boat, rental }: { boat: Boat; rental?: Rental }) {
+  const router = useRouter();
+  const overdue = !!rental?.returnDate && new Date(rental.returnDate) < new Date();
+  const status = rental ? `${rental.guestName} · ${overdue ? "überfällig seit" : "zurück"}` : "Am Steg";
+  const big = rental ? formatWeekdayTime(rental.returnDate) : "Frei";
+  const bigColor = cn(!rental && "text-ok", overdue && "text-warn");
+  const open = () => rental && router.push(`/rental/${rental.id}`);
+  const action = rental
+    ? <Button className="shrink-0" onClick={() => router.push(`/rental/${rental.id}/return`)}>Rückgabe</Button>
+    : <Button className="shrink-0" variant="fjord" onClick={() => router.push(`/rental/new?boat=${boat.id}`)}>Übergabe</Button>;
+  const label = rental ? `${boat.name}: Miete von ${rental.guestName} öffnen` : undefined;
+
   return (
-    <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-4 text-center">
-      <div className="text-gray-400 mb-1 flex justify-center">{icon}</div>
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="text-xs text-gray-500">{label}</div>
+    <div className="glass flex items-center gap-3 p-3 sm:flex-col sm:items-stretch sm:gap-4 sm:p-5">
+      {/* Phone: one compact row per boat. */}
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left sm:hidden" onClick={open} disabled={!rental} aria-label={label}>
+        <img src="/boats/steuerbord.png" alt="" className="w-20 shrink-0 rounded-xl bg-white px-1.5 py-1" />
+        <span className="min-w-0">
+          <span className="block truncate text-[19px] font-extrabold tracking-tight">{boat.name}</span>
+          <span className="block truncate text-[15px] text-ink-2">
+            {rental ? <>{overdue ? "überfällig · " : "zurück "}<b className={cn("font-bold text-ink", bigColor)}>{big}</b></> : <b className="font-bold text-ok">Frei</b>}
+          </span>
+        </span>
+      </button>
+      {/* Tablet: a tile with the boat, status and return time. */}
+      <button type="button" className="hidden flex-col gap-4 text-left sm:flex" onClick={open} disabled={!rental} aria-label={label}>
+        <span className="truncate text-[24px] font-extrabold tracking-tight">{boat.name}</span>
+        <img src="/boats/steuerbord.png" alt="" className="w-full rounded-2xl bg-white px-3 py-2" />
+        <span className="truncate text-[16px] text-ink-2">{status}</span>
+        <span className={cn("-mt-3 whitespace-nowrap text-[28px] font-extrabold tracking-[-0.03em]", bigColor)}>{big}</span>
+      </button>
+      {action}
     </div>
   );
 }
 
-function RentalCard({ rental, onClick, compact }: { rental: Rental; onClick: () => void; compact?: boolean }) {
+function RentalRow({ rental, onClick }: { rental: Rental; onClick: () => void }) {
+  const deduction = parseNok(rental.depositDeduction);
   return (
-    <button onClick={onClick} className="w-full text-left rounded-xl border border-gray-100 p-4 hover:bg-gray-50 transition flex items-center gap-4 active:scale-[0.99]">
-      <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${rental.status === "active" ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-400"}`}>
-        <Ship className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="font-medium truncate">{rental.guestName || "Ohne Namen"}</div>
-        {!compact && <div className="text-sm text-gray-500">{rental.boatName} · Rückgabe: {formatDate(rental.returnDate)}</div>}
-        {compact && <div className="text-sm text-gray-400">{rental.boatName} · {formatDate(rental.createdAt)}</div>}
-      </div>
-      <div className="flex items-center gap-2">
-        {rental.status === "active" && <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full">Unterwegs</span>}
-        <ArrowRight className="w-4 h-4 text-gray-300" />
-      </div>
+    <button type="button" onClick={onClick} className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-[17px] transition hover:bg-white/40 sm:min-h-[64px] sm:gap-4 sm:px-6 sm:text-[18px]">
+      <span className="min-w-[7rem] flex-1 truncate font-medium">{rental.guestName || "Ohne Namen"}</span>
+      {rental.status === "active" && <span className="text-[15px] font-semibold text-fjord">unterwegs</span>}
+      {deduction > 0 && <span className="shrink-0 text-[15px] font-semibold text-warn">Abzug {formatNok(deduction)}</span>}
+      <span className="shrink-0 text-[15px] text-ink-2"><span className="hidden sm:inline">{rental.boatName} · </span>{formatShortDate(rental.actualReturn || rental.createdAt)}</span>
+      <ChevronRight className="h-5 w-5 text-ink-3" />
     </button>
   );
 }

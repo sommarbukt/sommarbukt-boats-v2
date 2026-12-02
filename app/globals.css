@@ -2,18 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
-html { -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
-body { font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-input, select, textarea { font-size: 16px !important; /* prevents iOS zoom */ }
-input[type="datetime-local"], input[type="date"], input[type="time"] { min-height: 52px; }
+html { -webkit-tap-highlight-color: transparent; overflow: hidden; height: 100%; }
+body {
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum";
+  color: #0B1426;
+  /* Fjord light: blue water left and below, warm midnight-sun glow top right. */
+  background:
+    radial-gradient(700px 520px at 100% 0%, rgba(255, 196, 140, .65) 0%, transparent 62%),
+    radial-gradient(900px 700px at 0% 10%, rgba(92, 146, 204, .45) 0%, transparent 62%),
+    radial-gradient(900px 700px at 100% 75%, rgba(126, 186, 206, .4) 0%, transparent 60%),
+    radial-gradient(800px 600px at 0% 100%, rgba(51, 102, 153, .34) 0%, transparent 62%),
+    #E9EEF4;
+  background-attachment: fixed;
+}
+input, select, textarea { font-size: 16px; /* prevents mobile zoom */ }
+::selection { background: rgba(51, 102, 153, .25); }
+:focus-visible { outline: 3px solid rgba(51, 102, 153, .55); outline-offset: 2px; }
+input { caret-color: #336699; }
+* { scrollbar-width: thin; scrollbar-color: rgba(11, 20, 38, .18) transparent; }
 
-.signature-canvas { border: 2px dashed #E0E0E0; border-radius: 12px; background: #FAFAFA; touch-action: none; }
-.signature-canvas.signed { border-color: #1B2A4A; border-style: solid; }
+@layer components {
+  .glass {
+    @apply rounded-3xl border border-white/80 shadow-glass;
+    background: rgba(255, 255, 255, .66);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+  }
+  .glass-strong { @apply glass; background: rgba(255, 255, 255, .88); }
+  /* A bare input that lives inside a list row. */
+  .row-input { @apply w-full min-w-0 bg-transparent text-[17px] sm:text-[18px] font-medium text-ink placeholder:font-normal placeholder:text-ink-3 focus:outline-none; }
+}
 
 @layer utilities {
-  .step-enter { animation: fadeInUp 0.25s ease-out; }
-  @keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
+  .step-enter { animation: stepIn .32s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes stepIn {
+    from { opacity: .4; transform: translateX(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  .sheet-enter { animation: sheetIn .36s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes sheetIn {
+    from { transform: translateY(40px); opacity: .6; }
+    to { transform: none; opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .step-enter, .sheet-enter { animation: none; }
   }
 }

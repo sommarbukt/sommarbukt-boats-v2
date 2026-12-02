@@ -56,6 +56,7 @@ export function rentalToRow(r: Rental) {
       passengerCount: r.passengerCount,
       hasLicence: r.hasLicence,
       licenceNumber: r.licenceNumber,
+      birthYear: r.birthYear,
       bornBefore1980: r.bornBefore1980,
     },
     id_photo_path: r.idPhotoPath || null,
@@ -76,6 +77,7 @@ export function rentalToRow(r: Rental) {
       depositReceived: r.depositReceived,
       depositReturned: r.depositReturned,
       depositDeduction: r.depositDeduction,
+      depositDeductionReason: r.depositDeductionReason,
     },
   };
 }
@@ -98,6 +100,7 @@ export function rowToRental(row: any, checkoutDamages: Damage[], checkinDamages:
     hasLicence: g.hasLicence ?? false,
     licenceNumber: g.licenceNumber ?? "",
     licencePhotoPath: row.licence_photo_path ?? "",
+    birthYear: g.birthYear ?? "",
     bornBefore1980: g.bornBefore1980 ?? false,
     boatId: row.boat_id ?? "",
     boatName: row.boat_name ?? "",
@@ -114,6 +117,7 @@ export function rowToRental(row: any, checkoutDamages: Damage[], checkinDamages:
     depositReceived: p.depositReceived ?? false,
     depositReturned: p.depositReturned ?? false,
     depositDeduction: p.depositDeduction ?? "",
+    depositDeductionReason: p.depositDeductionReason ?? "",
     signaturePath: row.signature_path ?? "",
   };
 }

@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { getRental, deleteRental } from "@/lib/storage";
 import { Rental, RENTAL_TERMS } from "@/lib/types";
-import { blobToBase64, escapeHtml, formatDate, getErrorMessage, sanitizeFilename } from "@/lib/utils";
+import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, parseNok, sanitizeFilename } from "@/lib/utils";
 import { generateRentalPDF, generateReturnPDF } from "@/lib/pdf";
-import Button from "@/components/ui/button";
+import Button, { IconButton } from "@/components/ui/button";
+import Sheet from "@/components/ui/sheet";
 import StoredImg from "@/components/stored-img";
-import { ArrowLeft, Ship, User, Shield, Camera, CreditCard, FileSignature, Download, Send, CornerDownRight, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, MoreHorizontal, Send, Trash2, X, Check } from "lucide-react";
 
 const STATUS_LABELS: Record<Rental["status"], string> = { active: "Unterwegs", completed: "Abgeschlossen", cancelled: "Storniert" };
 
@@ -15,8 +16,10 @@ export default function RentalDetail() {
   const router = useRouter();
   const params = useParams();
   const [rental, setRental] = useState<Rental | null>(null);
-  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [sentType, setSentType] = useState<"rental" | "return" | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [lightbox, setLightbox] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -33,37 +36,42 @@ export default function RentalDetail() {
 
   if (!rental) return null;
 
-  const downloadRentalPDF = async () => {
-    const doc = await generateRentalPDF(rental, RENTAL_TERMS);
-    doc.save(`sommarbukt-uebergabe-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`);
-  };
+  const completed = rental.status === "completed";
+  const docType: "rental" | "return" = completed ? "return" : "rental";
+  const makePdf = (type: "rental" | "return") => type === "rental" ? generateRentalPDF(rental, RENTAL_TERMS) : generateReturnPDF(rental);
 
-  const downloadReturnPDF = async () => {
-    const doc = await generateReturnPDF(rental);
-    doc.save(`sommarbukt-rueckgabe-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`);
-  };
-
-  const sendPDF = async (type: "rental" | "return") => {
-    if (!rental.guestEmail) return;
-    setSending(true);
+  const download = async (type: "rental" | "return") => {
+    setBusy(type);
     try {
-      const doc = type === "rental" ? await generateRentalPDF(rental, RENTAL_TERMS) : await generateReturnPDF(rental);
-      const blob = doc.output("blob");
-      const base64 = await blobToBase64(blob);
+      const doc = await makePdf(type);
+      doc.save(`sommarbukt-${type === "rental" ? "uebergabe" : "rueckgabe"}-${sanitizeFilename(rental.guestName)}-${rental.id.slice(0, 8)}.pdf`);
+    } catch (e) {
+      alert(getErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const sendPDF = async () => {
+    if (!rental.guestEmail) return;
+    setBusy("send");
+    try {
+      const doc = await makePdf(docType);
+      const base64 = await blobToBase64(doc.output("blob"));
       const res = await fetch("/api/send-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: rental.guestEmail,
-          subject: type === "rental"
+          subject: docType === "rental"
             ? `Sommarbukt Bootsmietvertrag - ${rental.boatName}`
             : `Sommarbukt Rückgabeprotokoll - ${rental.boatName}`,
-          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>im Anhang findest du ${type === "rental" ? "deinen Bootsmietvertrag" : "das Rückgabeprotokoll"}.</p><p>Viele Grüße<br>Dein Sommarbukt-Team</p>`,
+          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>im Anhang findest du ${docType === "rental" ? "deinen Bootsmietvertrag" : "das Rückgabeprotokoll"}.</p><p>Viele Grüße<br>Dein Sommarbukt-Team</p>`,
           pdfBase64: base64,
-          pdfFilename: `sommarbukt-${type === "rental" ? "uebergabe" : "rueckgabe"}-${rental.id.slice(0, 8)}.pdf`,
+          pdfFilename: `sommarbukt-${docType === "rental" ? "uebergabe" : "rueckgabe"}-${rental.id.slice(0, 8)}.pdf`,
         }),
       });
-      if (res.ok) setSentType(type);
+      if (res.ok) setSentType(docType);
       else {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Die E-Mail konnte nicht gesendet werden.");
@@ -71,142 +79,138 @@ export default function RentalDetail() {
     } catch (error) {
       alert(`${getErrorMessage(error)} Lade das PDF herunter und verschicke es selbst.`);
     } finally {
-      setSending(false);
+      setBusy(null);
     }
   };
 
   const handleDelete = async () => {
-    if (confirm("Diese Miete endgültig löschen?")) {
-      try {
-        await deleteRental(rental.id);
-        router.push("/");
-      } catch (error) {
-        alert(getErrorMessage(error));
-      }
+    if (!confirm("Diese Miete endgültig löschen? Fotos und Unterschrift werden mitgelöscht.")) return;
+    try {
+      await deleteRental(rental.id);
+      router.push("/");
+    } catch (error) {
+      alert(getErrorMessage(error));
     }
   };
 
-  return (
-    <div className="py-6 space-y-6 pb-24">
-      <div className="flex items-center gap-3">
-        <button onClick={() => router.push("/")} aria-label="Zurück" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">{rental.guestName}</h1>
-          <p className="text-sm text-gray-500">{rental.boatName} · {formatDate(rental.createdAt)}</p>
-        </div>
-        <span className={`text-xs font-medium px-3 py-1 rounded-full ${rental.status === "active" ? "bg-blue-50 text-blue-600" : "bg-green-50 text-green-600"}`}>
-          {STATUS_LABELS[rental.status]}
-        </span>
-      </div>
+  const deposit = parseNok(rental.depositAmount);
+  const deduction = parseNok(rental.depositDeduction);
+  const licence = rental.birthYear
+    ? `Jahrgang ${rental.birthYear}${rental.bornBefore1980 ? ", nicht nötig" : ""}`
+    : rental.bornBefore1980 ? "vor 1980 geboren" : rental.licenceNumber || (rental.licencePhotoPath ? "Foto" : "-");
+  const photos = [
+    { path: rental.idPhotoPath, label: "Ausweis vorne" },
+    { path: rental.idPhotoBackPath, label: "Ausweis hinten" },
+    { path: rental.licencePhotoPath, label: "Führerschein" },
+    { path: rental.signaturePath, label: "Unterschrift" },
+  ].filter(p => p.path);
 
-      {/* Info cards */}
-      <Card icon={<User className="w-5 h-5" />} title="Gast">
-        <Row label="Telefon" value={rental.guestPhone} />
-        <Row label="E-Mail" value={rental.guestEmail} />
-        <Row label="Nationalität" value={rental.nationality} />
-        <Row label="Ausweisnr." value={rental.idNumber} />
-        <Row label="Personen" value={String(rental.passengerCount)} />
-        <Row label="Führerschein" value={rental.licenceNumber || "Keiner"} />
-        <Row label="Vor 1980 geboren" value={rental.bornBefore1980 ? "Ja" : "Nein"} />
-        {(rental.idPhotoPath || rental.idPhotoBackPath) && (
-          <div className="flex gap-2 mt-3">
-            {rental.idPhotoPath && <StoredImg path={rental.idPhotoPath} className="rounded-lg flex-1 max-w-[48%] object-cover" />}
-            {rental.idPhotoBackPath && <StoredImg path={rental.idPhotoBackPath} className="rounded-lg flex-1 max-w-[48%] object-cover" />}
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
+        <IconButton label="Zurück" onClick={() => router.push("/")}><ArrowLeft className="h-5 w-5" /></IconButton>
+        <IconButton label="Mehr" onClick={() => setMenu(true)}><MoreHorizontal className="h-5 w-5" /></IconButton>
+      </div>
+      <h1 className="truncate px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] font-extrabold leading-tight tracking-[-0.035em]">{rental.guestName || "Ohne Namen"}</h1>
+      <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">
+        {rental.boatName} · <span className={cn(rental.status === "active" && "font-semibold text-fjord")}>{STATUS_LABELS[rental.status]}</span>
+      </p>
+
+      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto px-5 pb-4 sm:grid-cols-2 sm:gap-4 sm:px-8 sm:pb-5">
+        <Group title="Gast" rows={[
+          ["Telefon", rental.guestPhone],
+          ["E-Mail", rental.guestEmail],
+          ["Personen", String(rental.passengerCount)],
+          ["Führerschein", licence],
+        ]} />
+        <Group title="Miete" rows={[
+          ["Übergabe", formatDate(rental.checkoutDate)],
+          ["Rückgabe", formatDate(rental.returnDate)],
+          ...(rental.actualReturn ? [["Zurück", formatDate(rental.actualReturn)] as [string, string]] : []),
+          ["Bootsmiete", rental.rentalFee || "-"],
+        ]} />
+        <Group title="Kaution" rows={[
+          ["Kaution", `${formatNok(deposit)}${rental.depositReceived ? "" : " (nicht erhalten)"}`],
+          ...(completed ? [
+            ["Abzug", deduction ? `${formatNok(deduction)}${rental.depositDeductionReason ? ` · ${rental.depositDeductionReason}` : ""}` : "keiner"],
+            ["Zurück an Gast", formatNok(Math.max(deposit - deduction, 0))],
+          ] as [string, string][] : []),
+        ]} />
+        <Group title="Zustand" rows={[
+          ["Tank Übergabe", rental.checkoutFuel || "-"],
+          ["Schäden Übergabe", String(rental.checkoutDamages.length)],
+          ...(completed ? [
+            ["Tank Rückgabe", rental.checkinFuel || "-"],
+            ["Neue Schäden", String(rental.checkinDamages.length)],
+          ] as [string, string][] : []),
+        ]} />
+        {photos.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:grid-cols-4">
+            {photos.map(p => (
+              <button key={p.path} type="button" onClick={() => setLightbox(p.path)} className="glass overflow-hidden p-2 text-left">
+                <StoredImg path={p.path} className="h-24 w-full rounded-2xl bg-white object-cover" />
+                <span className="block px-1 pt-1.5 text-[14px] text-ink-2">{p.label}</span>
+              </button>
+            ))}
           </div>
         )}
-      </Card>
+      </div>
 
-      <Card icon={<Ship className="w-5 h-5" />} title="Miete">
-        <Row label="Boot" value={rental.boatName} />
-        <Row label="Übergabe" value={formatDate(rental.checkoutDate)} />
-        <Row label="Rückgabe geplant" value={formatDate(rental.returnDate)} />
-        {rental.actualReturn && <Row label="Zurückgegeben" value={formatDate(rental.actualReturn)} />}
-      </Card>
+      <div className="flex flex-wrap gap-3 px-5 pb-5 pt-1 sm:flex-nowrap sm:px-8 sm:pb-8">
+        <Button size="lg" variant="glass" className="min-w-[9rem] flex-1" onClick={() => download("rental")} disabled={!!busy}>
+          <Download className="h-5 w-5" /> {busy === "rental" ? "Erstellt…" : "Übergabe-PDF"}
+        </Button>
+        {completed && (
+          <Button size="lg" variant="glass" className="min-w-[9rem] flex-1" onClick={() => download("return")} disabled={!!busy}>
+            <Download className="h-5 w-5" /> {busy === "return" ? "Erstellt…" : "Rückgabe-PDF"}
+          </Button>
+        )}
+        {rental.status === "active" ? (
+          <Button size="lg" className="w-full flex-1 sm:w-auto" onClick={() => router.push(`/rental/${rental.id}/return`)}>Rückgabe starten</Button>
+        ) : rental.guestEmail ? (
+          <Button size="lg" className="w-full flex-1 sm:w-auto" onClick={sendPDF} disabled={!!busy || sentType === docType}>
+            {sentType === docType ? <><Check className="h-5 w-5" /> Gesendet</> : busy === "send" ? "Sendet…" : <><Send className="h-5 w-5" /> An Gast senden</>}
+          </Button>
+        ) : null}
+      </div>
 
-      <Card icon={<Shield className="w-5 h-5" />} title="Sicherheits-Check">
-        {Object.entries(rental.safetyChecklist).map(([item, ok]) => (
-          <div key={item} className="flex items-center gap-2 py-1">
-            <span className={ok ? "text-green-500" : "text-red-500"}>{ok ? "✓" : "✗"}</span>
-            <span className="text-sm">{item}</span>
+      {menu && (
+        <Sheet title="Mehr" onClose={() => setMenu(false)}>
+          <div className="glass divide-y divide-ink/[.07] overflow-hidden">
+            {rental.status === "active" && rental.guestEmail && (
+              <button type="button" onClick={() => { setMenu(false); sendPDF(); }} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium hover:bg-white/40">
+                <Send className="h-5 w-5 text-ink-2" /> Übergabe-PDF an Gast senden
+              </button>
+            )}
+            <button type="button" onClick={handleDelete} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium text-danger hover:bg-white/40">
+              <Trash2 className="h-5 w-5" /> Miete löschen
+            </button>
           </div>
-        ))}
-      </Card>
-
-      <Card icon={<Camera className="w-5 h-5" />} title="Zustand bei Übergabe">
-        <Row label="Tankstand" value={rental.checkoutFuel} />
-        <Row label="Dokumentierte Schäden" value={String((rental.checkoutDamages ?? []).length)} />
-      </Card>
-
-      <Card icon={<CreditCard className="w-5 h-5" />} title="Kaution">
-        {rental.rentalFee ? <Row label="Bootsmiete" value={rental.rentalFee} /> : null}
-        <Row label="Kaution" value={rental.depositAmount} />
-        <Row label="Kaution erhalten" value={rental.depositReceived ? "✓ Ja" : "✗ Nein"} />
-        {rental.status === "completed" && <Row label="Kaution zurückgezahlt" value={rental.depositReturned ? "✓ Ja" : "✗ Nein"} />}
-        {rental.status === "completed" && rental.depositDeduction ? <Row label="Abzug" value={rental.depositDeduction} /> : null}
-      </Card>
-
-      <Card icon={<FileSignature className="w-5 h-5" />} title="Unterschrift">
-        {rental.signaturePath && <StoredImg path={rental.signaturePath} className="h-20 mt-2" />}
-        <div className="mt-2 text-sm text-gray-500">{rental.guestName} — {formatDate(rental.createdAt)}</div>
-      </Card>
-
-      {/* Return info if completed */}
-      {rental.status === "completed" && (
-        <Card icon={<Camera className="w-5 h-5" />} title="Zustand bei Rückgabe">
-          <Row label="Tankstand" value={rental.checkinFuel} />
-          <Row label="Neue Schäden" value={String((rental.checkinDamages ?? []).length)} />
-        </Card>
+        </Sheet>
       )}
 
-      {/* Actions */}
-      <div className="space-y-3">
-        {rental.status === "active" && (
-          <Button size="lg" onClick={() => router.push(`/rental/${rental.id}/return`)}>
-            <CornerDownRight className="w-5 h-5 mr-2" /> Rückgabe starten
-          </Button>
-        )}
-
-        <Button size="lg" variant="secondary" onClick={downloadRentalPDF}>
-          <Download className="w-5 h-5 mr-2" /> Übergabe-PDF herunterladen
-        </Button>
-
-        {rental.status === "completed" && (
-          <Button size="lg" variant="secondary" onClick={downloadReturnPDF}>
-            <Download className="w-5 h-5 mr-2" /> Rückgabe-PDF herunterladen
-          </Button>
-        )}
-
-        {rental.guestEmail && (
-          <Button size="lg" variant="secondary" onClick={() => sendPDF(rental.status === "completed" ? "return" : "rental")} disabled={sending || sentType === (rental.status === "completed" ? "return" : "rental")}>
-            <Send className="w-5 h-5 mr-2" /> {sentType === (rental.status === "completed" ? "return" : "rental") ? "Gesendet ✓" : sending ? "Wird gesendet…" : "PDF an Gast senden"}
-          </Button>
-        )}
-
-        <Button size="lg" variant="danger" onClick={handleDelete}>
-          <Trash2 className="w-5 h-5 mr-2" /> Miete löschen
-        </Button>
-      </div>
+      {lightbox && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90" onClick={() => setLightbox(null)}>
+          <button type="button" aria-label="Schließen" className="absolute right-5 top-5 grid h-12 w-12 place-items-center rounded-full bg-white/15"><X className="h-6 w-6 text-white" /></button>
+          <StoredImg path={lightbox} className="max-h-[90dvh] max-w-full bg-white object-contain" />
+        </div>
+      )}
     </div>
   );
 }
 
-function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Group({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
-    <div className="rounded-xl border border-gray-100 p-5">
-      <div className="flex items-center gap-2 mb-3 text-brand">
-        {icon}
-        <h3 className="font-semibold">{title}</h3>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between py-1.5 border-b border-gray-50 last:border-0">
-      <span className="text-sm text-gray-500">{label}</span>
-      <span className="text-sm font-medium text-right">{value || "—"}</span>
-    </div>
+    <section className="glass overflow-hidden">
+      <h2 className="px-5 pb-1 pt-4 text-[18px] font-bold">{title}</h2>
+      <dl className="divide-y divide-ink/[.07]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex min-h-[48px] items-center gap-3 px-5 py-2 text-[16px]">
+            <dt className="shrink-0 text-ink-2">{k}</dt>
+            <dd className="flex-1 break-words text-right font-medium">{v || "-"}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

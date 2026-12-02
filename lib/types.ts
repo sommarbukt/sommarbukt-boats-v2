@@ -15,7 +15,8 @@ export interface Rental {
   hasLicence: boolean;
   licenceNumber: string;
   licencePhotoPath: string; // Storage path in id-photos bucket
-  bornBefore1980: boolean;
+  birthYear: string;        // "1972"; decides the licence rule
+  bornBefore1980: boolean;  // derived from birthYear, kept for older rentals
 
   // Rental
   boatId: string;
@@ -43,6 +44,7 @@ export interface Rental {
   depositReceived: boolean;
   depositReturned: boolean;
   depositDeduction: string;
+  depositDeductionReason: string;
 
   // Signature
   signaturePath: string; // Storage path in signatures bucket
@@ -167,7 +169,21 @@ export const SAFETY_ITEMS = [
   "Schlüssel übergeben",
 ];
 
-export const FUEL_LEVELS = ["Voll", "3/4", "Halb", "1/4", "Leer"];
+/** Empty to full, the way a fuel gauge reads. */
+export const FUEL_LEVELS = ["Leer", "1/4", "Halb", "3/4", "Voll"];
+
+/** The boat is only rented for these two durations. */
+export const BOAT_RATES = [
+  { days: 3, label: "3 Tage", fee: "8.000 NOK" },
+  { days: 7, label: "7 Tage", fee: "15.000 NOK" },
+];
+export const rateValue = (r: (typeof BOAT_RATES)[number]) => `${r.label} · ${r.fee}`;
+
+export const DEPOSIT_OPTIONS = ["5000 NOK", "10000 NOK"];
+export const DEDUCTION_REASONS = ["Tanken", "Schaden", "Reinigung", "Sonstiges"];
+export const MAX_PASSENGERS = 6;
+/** Norway: anyone born 1980 or later needs a boat licence for this boat. */
+export const LICENCE_FROM_YEAR = 1980;
 
 /** Rentals saved before the German UI stored English checklist keys and fuel levels. */
 export const LEGACY_LABELS: Record<string, string> = {
@@ -194,7 +210,7 @@ export function newRental(): Rental {
     status: "active",
     guestName: "", guestPhone: "", guestEmail: "", nationality: "", idNumber: "",
     idPhotoPath: "", idPhotoBackPath: "", passengerCount: 1, hasLicence: false, licenceNumber: "", licencePhotoPath: "",
-    bornBefore1980: false,
+    birthYear: "", bornBefore1980: false,
     boatId: "", boatName: "",
     checkoutDate: localNow(), returnDate: "", actualReturn: "",
     safetyChecklist: Object.fromEntries(SAFETY_ITEMS.map(i => [i, false])),
@@ -202,7 +218,7 @@ export function newRental(): Rental {
     checkoutFuel: "Voll",
     checkinFuel: "",
     rentalFee: "", depositAmount: "5000 NOK", depositReceived: false,
-    depositReturned: false, depositDeduction: "",
+    depositReturned: false, depositDeduction: "", depositDeductionReason: "",
     signaturePath: "",
   };
 }

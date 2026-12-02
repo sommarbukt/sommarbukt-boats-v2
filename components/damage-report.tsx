@@ -1,22 +1,25 @@
 "use client";
 import { useState, useCallback } from "react";
-import { Camera, X, Trash2, ZoomIn } from "lucide-react";
+import { Camera, X, Trash2, ChevronRight } from "lucide-react";
 import { readAndCompressImage } from "@/lib/image";
 import { Damage } from "@/lib/types";
 import Button from "@/components/ui/button";
+import Segmented from "@/components/ui/segmented";
+import Sheet from "@/components/ui/sheet";
 import StoredImg from "@/components/stored-img";
 import { uploadDataUrl } from "@/lib/upload";
 import { markDamageRepaired } from "@/lib/storage";
-import { getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 
 export type { Damage };
 
 const VIEWS: { key: Damage["view"]; label: string; src: string }[] = [
   { key: "front", label: "Bug", src: "/boats/bug.png" },
   { key: "rear", label: "Heck", src: "/boats/heck.png" },
-  { key: "stb", label: "Steuerbord", src: "/boats/steuerbord.png" },
-  { key: "bb", label: "Backbord", src: "/boats/backbord.png" },
-  { key: "top", label: "Draufsicht", src: "/boats/top.png" },
+  // Soft hyphens so narrow phones break "Steuer-bord", not mid-syllable.
+  { key: "stb", label: "Steuer­bord", src: "/boats/steuerbord.png" },
+  { key: "bb", label: "Back­bord", src: "/boats/backbord.png" },
+  { key: "top", label: "Oben", src: "/boats/top.png" },
 ];
 
 interface SheetState {
@@ -38,285 +41,203 @@ interface Props {
   onRepaired?: (id: string) => void;
 }
 
-function ViewPanel({
-  view,
-  existingForView,
-  newForView,
-  onTap,
-  onDotTap,
-}: {
-  view: (typeof VIEWS)[number];
-  existingForView: Damage[];
-  newForView: Damage[];
-  onTap: (view: Damage["view"], e: React.MouseEvent<HTMLDivElement>) => void;
-  onDotTap: (e: React.MouseEvent, d: Damage) => void;
-}) {
-  return (
-    <div className="flex flex-col">
-      <div
-        className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-100 cursor-crosshair select-none"
-        onClick={(e) => onTap(view.key, e)}
-      >
-        <img
-          src={view.src}
-          alt={view.label}
-          className="w-full object-contain pointer-events-none"
-          draggable={false}
-        />
-        {existingForView.map((d) => (
-          <button
-            key={d.id}
-            className="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/80 border-2 border-brand/60 shadow flex items-center justify-center text-brand/70 font-bold text-sm leading-none"
-            style={{ left: `${d.px}%`, top: `${d.py}%` }}
-            onClick={(e) => onDotTap(e, d)}
-          >
-            !
-          </button>
-        ))}
-        {newForView.map((d) => (
-          <button
-            key={d.id}
-            className="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-red-500 border-2 border-white shadow-md flex items-center justify-center text-white font-bold text-sm leading-none"
-            style={{ left: `${d.px}%`, top: `${d.py}%` }}
-            onClick={(e) => onDotTap(e, d)}
-          >
-            !
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+const shortDate = (ts: number) => new Date(ts).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 
 export default function DamageReport({ existingDamages, boatId, damages, onChange, onRepaired }: Props) {
+  const [view, setView] = useState<Damage["view"]>("stb");
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const handleImageTap = useCallback(
-    (view: Damage["view"], e: React.MouseEvent<HTMLDivElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const px = ((e.clientX - rect.left) / rect.width) * 100;
-      const py = ((e.clientY - rect.top) / rect.height) * 100;
-      setSheet({ mode: "new", view, px, py, photos: [], desc: "", damageId: crypto.randomUUID() });
-    },
-    []
-  );
+  const current = VIEWS.find(v => v.key === view)!;
+  const existingHere = existingDamages.filter(d => d.view === view);
+  const newHere = damages.filter(d => d.view === view);
+  const countFor = (k: Damage["view"]) => existingDamages.filter(d => d.view === k).length + damages.filter(d => d.view === k).length;
 
-  const handleDotTap = useCallback((e: React.MouseEvent, damage: Damage) => {
-    e.stopPropagation();
+  const handleImageTap = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * 100;
+    const py = ((e.clientY - rect.top) / rect.height) * 100;
+    setSheet({ mode: "new", view, px, py, photos: [], desc: "", damageId: crypto.randomUUID() });
+  }, [view]);
+
+  const openDamage = (damage: Damage) =>
     setSheet({ mode: "view", view: damage.view, px: damage.px, py: damage.py, damage, photos: damage.photoPaths, desc: damage.desc, damageId: damage.id });
-  }, []);
 
   const saveDamage = () => {
     if (!sheet) return;
-    const d: Damage = {
-      id: sheet.damageId,
-      view: sheet.view,
-      px: sheet.px,
-      py: sheet.py,
-      photoPaths: sheet.photos,
-      desc: sheet.desc,
-      date: Date.now(),
-      repairedAt: null,
-    };
-    onChange([...damages, d]);
+    onChange([...damages, {
+      id: sheet.damageId, view: sheet.view, px: sheet.px, py: sheet.py,
+      photoPaths: sheet.photos, desc: sheet.desc, date: Date.now(), repairedAt: null,
+    }]);
     setSheet(null);
   };
 
   const deleteDamage = (id: string) => {
-    onChange(damages.filter((d) => d.id !== id));
+    onChange(damages.filter(d => d.id !== id));
     setSheet(null);
   };
 
-  const isExisting = (d: Damage) => existingDamages.some((e) => e.id === d.id);
+  const isExisting = (d: Damage) => existingDamages.some(e => e.id === d.id);
 
-  const viewProps = (key: Damage["view"]) => ({
-    existingForView: existingDamages.filter((d) => d.view === key),
-    newForView: damages.filter((d) => d.view === key),
-    onTap: handleImageTap,
-    onDotTap: handleDotTap,
-  });
+  const marker = (d: Damage, known: boolean) => (
+    <button
+      key={d.id}
+      type="button"
+      aria-label={known ? "Bekannter Schaden" : "Neuer Schaden"}
+      className={cn(
+        "absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow-[0_4px_10px_rgba(0,0,0,.28)]",
+        known ? "border-navy bg-white" : "border-white bg-danger"
+      )}
+      style={{ left: `${d.px}%`, top: `${d.py}%` }}
+      onClick={e => { e.stopPropagation(); openDamage(d); }}
+    />
+  );
+
+  const rows = [...existingHere.map(d => ({ d, known: true })), ...newHere.map(d => ({ d, known: false }))];
 
   return (
-    <div className="pb-4 space-y-2">
-      {/* Row 1: Bow + Stern */}
-      <div className="grid grid-cols-2 gap-2">
-        <ViewPanel view={VIEWS[0]} {...viewProps("front")} />
-        <ViewPanel view={VIEWS[1]} {...viewProps("rear")} />
+    <div className="flex flex-auto flex-col gap-4 [&>*]:shrink-0">
+      <Segmented
+        label="Bootsansicht"
+        compact
+        value={view}
+        onChange={v => setView(v as Damage["view"])}
+        options={VIEWS.map(v => {
+          const n = countFor(v.key);
+          return { value: v.key, label: <>{v.label}{n > 0 && <span className="ml-1.5 rounded-full bg-warn-soft px-1.5 text-[13px] text-warn">{n}</span>}</> };
+        })}
+      />
+
+      <div className="flex min-h-[200px] flex-auto items-center justify-center rounded-3xl bg-white p-5 shadow-glass">
+        <div className="relative max-h-full cursor-crosshair select-none" onClick={handleImageTap}>
+          {/* Box must equal the drawn image: marker positions are stored as % of it. */}
+          <img src={current.src} alt={`Boot, Ansicht ${current.label}`} className="pointer-events-none block h-auto max-h-[42dvh] w-auto max-w-full" draggable={false} />
+          {existingHere.map(d => marker(d, true))}
+          {newHere.map(d => marker(d, false))}
+        </div>
       </div>
 
-      {/* Row 2: Starboard */}
-      <ViewPanel view={VIEWS[2]} {...viewProps("stb")} />
+      <div className="glass divide-y divide-ink/[.07] overflow-hidden">
+        {rows.length === 0 && <p className="px-5 py-5 text-[17px] text-ink-3">Keine Schäden auf dieser Seite</p>}
+        {rows.map(({ d, known }) => (
+          <button key={d.id} type="button" onClick={() => openDamage(d)} className="flex min-h-[60px] w-full items-center gap-4 px-5 text-left text-[18px] transition hover:bg-white/40">
+            <span className={cn("h-3.5 w-3.5 shrink-0 rounded-full", known ? "border-[3px] border-navy" : "bg-danger")} />
+            <span className="flex-1 truncate font-medium">{d.desc || "Schaden ohne Beschreibung"}</span>
+            <span className="shrink-0 text-[15px] text-ink-2">{known ? <><span className="hidden sm:inline">bekannt seit </span>{shortDate(d.date)}</> : "heute"}</span>
+            <ChevronRight className="h-5 w-5 text-ink-3" />
+          </button>
+        ))}
+      </div>
 
-      {/* Row 3: Port */}
-      <ViewPanel view={VIEWS[3]} {...viewProps("bb")} />
-
-      {/* Row 4: Top */}
-      <ViewPanel view={VIEWS[4]} {...viewProps("top")} />
-
-      {/* Bottom Sheet */}
       {sheet && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSheet(null)} />
-          <div className="relative bg-white rounded-t-2xl px-5 pt-5 pb-8 space-y-4 max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-base">
-                {sheet.mode === "new" ? "Schaden dokumentieren" : "Schaden"}
-              </h3>
-              <button
-                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center transition"
-                onClick={() => setSheet(null)}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {sheet.mode === "new" ? (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-2">Foto</label>
-                  {sheet.photos.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 mb-2">
-                      {sheet.photos.map((p, i) => (
-                        <div key={i} className="relative rounded-lg overflow-hidden">
-                          <StoredImg path={p} className="w-full h-32 object-cover" />
-                          <button
-                            className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/60 rounded-full flex items-center justify-center"
-                            onClick={() =>
-                              setSheet((prev) =>
-                                prev ? { ...prev, photos: prev.photos.filter((_, j) => j !== i) } : null
-                              )
-                            }
-                          >
-                            <X className="w-3 h-3 text-white" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 transition cursor-pointer">
-                    <Camera className="w-4 h-4" />
-                    {uploading ? "Lädt hoch…" : "Foto aufnehmen"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      disabled={uploading}
-                      onChange={async (e) => {
-                        const input = e.target;
-                        const file = input.files?.[0];
-                        if (!file) return;
-                        setUploading(true);
-                        try {
-                          const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-                          const path = await uploadDataUrl(dataUrl, "damage-photos", `${boatId}/${sheet.damageId}/${crypto.randomUUID()}.jpg`);
-                          setSheet((prev) => (prev ? { ...prev, photos: [...prev.photos, path] } : null));
-                        } catch (err) {
-                          alert(`Foto-Upload fehlgeschlagen: ${getErrorMessage(err)} Bitte noch einmal versuchen.`);
-                        } finally {
-                          setUploading(false);
-                          input.value = "";
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1.5">
-                    Beschreibung{" "}
-                    <span className="text-gray-400 font-normal">(optional)</span>
-                  </label>
-                  <textarea
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition min-h-[80px]"
-                    rows={2}
-                    value={sheet.desc}
-                    onChange={(e) => setSheet((prev) => (prev ? { ...prev, desc: e.target.value } : null))}
-                    placeholder="Schaden beschreiben…"
-                  />
-                </div>
-
-                <Button
-                  size="lg"
-                  onClick={saveDamage}
-                  disabled={uploading || (sheet.photos.length === 0 && !sheet.desc.trim())}
-                >
-                  {uploading ? "Warte auf Foto…" : "Schaden speichern"}
-                </Button>
-              </>
-            ) : sheet.damage ? (
-              <>
-                {sheet.damage.photoPaths.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2">
-                    {sheet.damage.photoPaths.map((p, i) => (
-                      <button
-                        key={i}
-                        className="relative rounded-lg overflow-hidden group"
-                        onClick={() => setLightbox(p)}
-                      >
-                        <StoredImg path={p} className="w-full h-36 object-cover" />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center">
-                          <ZoomIn className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition" />
-                        </div>
-                      </button>
-                    ))}
+        <Sheet title={sheet.mode === "new" ? "Neuer Schaden" : "Schaden"} onClose={() => setSheet(null)}>
+          {sheet.mode === "new" ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-3 gap-3">
+                {sheet.photos.map((p, i) => (
+                  <div key={p} className="relative overflow-hidden rounded-2xl">
+                    <StoredImg path={p} className="h-32 w-full object-cover" />
+                    <button
+                      type="button"
+                      aria-label="Foto entfernen"
+                      className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/60"
+                      onClick={() => setSheet(prev => prev ? { ...prev, photos: prev.photos.filter((_, j) => j !== i) } : null)}
+                    >
+                      <X className="h-4 w-4 text-white" />
+                    </button>
                   </div>
-                )}
-                {sheet.damage.desc ? (
-                  <p className="text-sm text-gray-700">{sheet.damage.desc}</p>
-                ) : (
-                  <p className="text-sm text-gray-400 italic">Keine Beschreibung</p>
-                )}
-                <p className="text-xs text-gray-400">
-                  {new Date(sheet.damage.date).toLocaleString("de-DE")}
-                </p>
-                {isExisting(sheet.damage) ? (
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    onClick={async () => {
-                      if (!sheet.damage) return;
-                      if (!confirm("Schaden als repariert markieren? Er wird bei neuen Mieten nicht mehr angezeigt.")) return;
+                ))}
+                <label className="relative flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-fjord/35 text-[16px] font-semibold text-fjord">
+                  <Camera className="h-7 w-7" />
+                  {uploading ? "Lädt hoch…" : "Foto"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    disabled={uploading}
+                    onChange={async e => {
+                      const input = e.target;
+                      const file = input.files?.[0];
+                      if (!file) return;
+                      setUploading(true);
                       try {
-                        await markDamageRepaired(sheet.damage.id);
+                        const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
+                        const path = await uploadDataUrl(dataUrl, "damage-photos", `${boatId}/${sheet.damageId}/${crypto.randomUUID()}.jpg`);
+                        setSheet(prev => (prev ? { ...prev, photos: [...prev.photos, path] } : null));
                       } catch (err) {
-                        alert(getErrorMessage(err));
-                        return;
+                        alert(`Foto-Upload fehlgeschlagen: ${getErrorMessage(err)} Bitte noch einmal versuchen.`);
+                      } finally {
+                        setUploading(false);
+                        input.value = "";
                       }
-                      setSheet(null);
-                      onRepaired?.(sheet.damage.id);
                     }}
-                  >
-                    Als repariert markieren
-                  </Button>
-                ) : (
-                  <Button variant="danger" size="lg" onClick={() => sheet.damage && deleteDamage(sheet.damage.id)}>
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Schaden löschen
-                  </Button>
-                )}
-              </>
-            ) : null}
-          </div>
-        </div>
+                  />
+                </label>
+              </div>
+              <textarea
+                aria-label="Beschreibung"
+                className="glass min-h-[90px] w-full px-5 py-4 text-[18px] placeholder:text-ink-3 focus:outline-none"
+                rows={2}
+                value={sheet.desc}
+                onChange={e => setSheet(prev => (prev ? { ...prev, desc: e.target.value } : null))}
+                placeholder="Was ist beschädigt? z. B. Kratzer am Rumpf"
+              />
+              <Button size="lg" className="w-full" onClick={saveDamage} disabled={uploading || (sheet.photos.length === 0 && !sheet.desc.trim())}>
+                {uploading ? "Warte auf Foto…" : "Schaden speichern"}
+              </Button>
+            </div>
+          ) : sheet.damage ? (
+            <div className="space-y-5">
+              {sheet.damage.photoPaths.length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  {sheet.damage.photoPaths.map(p => (
+                    <button key={p} type="button" aria-label="Foto vergrößern" className="overflow-hidden rounded-2xl" onClick={() => setLightbox(p)}>
+                      <StoredImg path={p} className="h-44 w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className={cn("text-[18px]", !sheet.damage.desc && "italic text-ink-3")}>{sheet.damage.desc || "Keine Beschreibung"}</p>
+              <p className="text-[15px] text-ink-2">{new Date(sheet.damage.date).toLocaleString("de-DE")}</p>
+              {isExisting(sheet.damage) ? (
+                <Button
+                  variant="glass"
+                  size="lg"
+                  className="w-full"
+                  onClick={async () => {
+                    if (!sheet.damage) return;
+                    if (!confirm("Schaden als repariert markieren? Er wird bei neuen Mieten nicht mehr angezeigt.")) return;
+                    try {
+                      await markDamageRepaired(sheet.damage.id);
+                    } catch (err) {
+                      alert(getErrorMessage(err));
+                      return;
+                    }
+                    setSheet(null);
+                    onRepaired?.(sheet.damage.id);
+                  }}
+                >
+                  Als repariert markieren
+                </Button>
+              ) : (
+                <Button variant="danger" size="lg" className="w-full" onClick={() => sheet.damage && deleteDamage(sheet.damage.id)}>
+                  <Trash2 className="h-5 w-5" /> Schaden löschen
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </Sheet>
       )}
 
-      {/* Lightbox */}
       {lightbox && (
-        <div
-          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center"
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 flex items-center justify-center"
-            onClick={() => setLightbox(null)}
-          >
-            <X className="w-5 h-5 text-white" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90" onClick={() => setLightbox(null)}>
+          <button type="button" aria-label="Schließen" className="absolute right-5 top-5 grid h-12 w-12 place-items-center rounded-full bg-white/15" onClick={() => setLightbox(null)}>
+            <X className="h-6 w-6 text-white" />
           </button>
-          <div onClick={(e) => e.stopPropagation()}>
-            <StoredImg path={lightbox} className="max-w-full max-h-full object-contain" />
+          <div onClick={e => e.stopPropagation()}>
+            <StoredImg path={lightbox} className="max-h-[90dvh] max-w-full object-contain" />
           </div>
         </div>
       )}

@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { getBoats } from "@/lib/storage";
 import { getErrorMessage } from "@/lib/utils";
 import type { Boat } from "@/lib/types";
+import Button, { IconButton } from "@/components/ui/button";
+import { List, Row } from "@/components/ui/list";
+import { ArrowLeft, Check } from "lucide-react";
 
 export default function ConfigPage() {
   const router = useRouter();
@@ -43,40 +46,35 @@ export default function ConfigPage() {
     }
   }
 
-  function updateBoat(id: string, value: string) {
-    setBoats(prev => prev.map(b => b.id === id ? { ...b, registration: value } : b));
-  }
-
   return (
-    <div className="py-6 min-h-screen">
-      <div className="flex items-center gap-4 mb-6">
-        <button onClick={() => router.push("/")} aria-label="Zurück" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
-        </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">Einstellungen</h1>
-          <p className="text-sm text-gray-500">Boote</p>
-        </div>
-        <button onClick={save} disabled={saving} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-60" style={{ backgroundColor: saved ? "#16a34a" : "#1B2A4A" }}>
-          {saved ? "Gespeichert ✓" : saving ? "Speichern…" : "Speichern"}
-        </button>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center px-5 pt-5 sm:px-8 sm:pt-7">
+        <IconButton label="Zurück" onClick={() => router.push("/")}><ArrowLeft className="h-5 w-5" /></IconButton>
       </div>
-
-      {loading ? (
-        <p className="text-center text-gray-400 py-20">Lädt…</p>
-      ) : (
-        <div className="space-y-3">
-          {boats.map(boat => (
-            <div key={boat.id} className="rounded-xl border border-gray-100 p-4">
-              <div className="flex gap-3 items-center">
-                <span className="font-medium text-gray-800 flex-1 py-2">{boat.name}</span>
-                <input className="w-28 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500 focus:outline-none focus:border-brand" value={boat.registration} onChange={e => updateBoat(boat.id, e.target.value)} placeholder="Kennz." />
-              </div>
-            </div>
-          ))}
-          <p className="text-xs text-gray-400">Kennzeichen direkt bearbeiten und dann auf „Speichern“ tippen.</p>
-        </div>
-      )}
+      <h1 className="px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] font-extrabold leading-tight tracking-[-0.035em]">Einstellungen</h1>
+      <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">Kennzeichen der Boote</p>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 sm:px-8">
+        {loading ? <div className="glass h-32 animate-pulse" /> : (
+          <List>
+            {boats.map(boat => (
+              <Row key={boat.id} label={boat.name} htmlFor={`reg-${boat.id}`}>
+                <input
+                  id={`reg-${boat.id}`}
+                  className="row-input"
+                  value={boat.registration}
+                  onChange={e => setBoats(prev => prev.map(b => b.id === boat.id ? { ...b, registration: e.target.value } : b))}
+                  placeholder="Kennzeichen"
+                />
+              </Row>
+            ))}
+          </List>
+        )}
+      </div>
+      <div className="px-5 pb-5 sm:px-8 sm:pb-8">
+        <Button size="lg" className="w-full" onClick={save} disabled={saving || loading}>
+          {saved ? <><Check className="h-5 w-5" /> Gespeichert</> : saving ? "Speichern…" : "Speichern"}
+        </Button>
+      </div>
     </div>
   );
 }

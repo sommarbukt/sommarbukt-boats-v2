@@ -58,3 +58,31 @@ export function blobToBase64(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
+/** Reads an amount like "5000 NOK", "5.000" or "1 200" as whole kroner. */
+export function parseNok(value: string): number {
+  return Number((value ?? "").replace(/[^\d]/g, "")) || 0;
+}
+
+/** 5000 -> "5.000 NOK" */
+export function formatNok(n: number): string {
+  return `${n.toLocaleString("de-DE")} NOK`;
+}
+
+/** "Fr, 10:00" */
+export function formatWeekdayTime(iso: string) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("de-DE", { weekday: "short" })}, ${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** "07.06." */
+export function formatShortDate(iso: string) {
+  if (!iso) return "-";
+  return new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+}
+
+export function isValidBirthYear(year: string): boolean {
+  const y = Number(year);
+  return /^\d{4}$/.test(year) && y >= 1900 && y <= new Date().getFullYear();
+}

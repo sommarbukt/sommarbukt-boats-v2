@@ -1,40 +1,39 @@
 "use client";
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Rental, RENTAL_TERMS, SAFETY_ITEMS, FUEL_LEVELS, newRental } from "@/lib/types";
+import {
+  Rental, Damage, RENTAL_TERMS, SAFETY_ITEMS, BOAT_RATES, DEPOSIT_OPTIONS, MAX_PASSENGERS, LICENCE_FROM_YEAR,
+  newRental, rateValue,
+} from "@/lib/types";
 import { saveRental, getRentals, getBoatDamages, getBoats } from "@/lib/storage";
-import { blobToBase64, escapeHtml, formatDate, getErrorMessage, isValidEmail, sanitizeFilename } from "@/lib/utils";
-import { readAndCompressImage } from "@/lib/image";
+import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
 import { generateRentalPDF } from "@/lib/pdf";
 import { uploadDataUrl } from "@/lib/upload";
-import StoredImg from "@/components/stored-img";
+import WizardShell from "@/components/wizard-shell";
+import PhotoTile from "@/components/photo-tile";
+import { List, Row } from "@/components/ui/list";
+import Segmented from "@/components/ui/segmented";
+import Toggle from "@/components/ui/toggle";
+import Sheet from "@/components/ui/sheet";
 import Button from "@/components/ui/button";
-import Input from "@/components/ui/input";
-import Select from "@/components/ui/select";
-import Field from "@/components/ui/field";
-import Checkbox from "@/components/ui/checkbox";
 import SignaturePad from "@/components/signature-pad";
 import DamageReport from "@/components/damage-report";
-import PaymentQR from "@/components/payment-qr";
-import { ArrowLeft, ArrowRight, User, Ship, Shield, AlertCircle, CreditCard, FileSignature, Check, Send, Download, Camera } from "lucide-react";
+import FuelGauge from "@/components/fuel-gauge";
+import DoneScreen from "@/components/done-screen";
+import { Check, ChevronRight, LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound, Minus, Plus, type LucideIcon } from "lucide-react";
 
-const STEPS = [
-  { title: "Gast", icon: User },
-  { title: "Miete", icon: Ship },
-  { title: "Sicherheit", icon: Shield },
-  { title: "Zustand", icon: AlertCircle },
-  { title: "Kaution", icon: CreditCard },
-  { title: "Unterschrift", icon: FileSignature },
-  { title: "Fertig", icon: Check },
-];
+const STEPS = ["Gast", "Sicherheit", "Zustand", "Vertrag"];
 const DRAFT_KEY = "rental-draft";
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const SAFETY_ICONS: LucideIcon[] = [LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound];
+
+type BoatOption = { id: string; name: string; available: boolean };
 
 export default function RentalWizard() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [rental, setRental] = useState<Rental>(newRental());
-  const [boats, setBoats] = useState<{id:string;name:string;available:boolean}[]>([]);
+  const [boats, setBoats] = useState<BoatOption[]>([]);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
@@ -42,14 +41,15 @@ export default function RentalWizard() {
   const [saving, setSaving] = useState(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
+  const [done, setDone] = useState(false);
 
   // Restore an unfinished rental, e.g. after Android killed the tab while the camera was open.
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
       const started = d && (d.step > 0 || d.rental?.idPhotoPath || d.rental?.guestName);
-      if (started && Date.now() - d.savedAt < DRAFT_MAX_AGE_MS && d.step < 6) {
-        setRental(d.rental);
+      if (started && Date.now() - d.savedAt < DRAFT_MAX_AGE_MS && d.step < STEPS.length) {
+        setRental({ ...newRental(), ...d.rental });
         setStep(d.step);
         setSignatureDataUrl(d.signatureDataUrl ?? "");
         setRestored(true);
@@ -61,10 +61,10 @@ export default function RentalWizard() {
   useEffect(() => {
     if (!draftLoaded) return;
     try {
-      if (step >= 6) localStorage.removeItem(DRAFT_KEY);
+      if (done) localStorage.removeItem(DRAFT_KEY);
       else localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), step, rental, signatureDataUrl }));
     } catch {}
-  }, [draftLoaded, step, rental, signatureDataUrl]);
+  }, [draftLoaded, done, step, rental, signatureDataUrl]);
 
   const startOver = () => {
     try { localStorage.removeItem(DRAFT_KEY); } catch {}
@@ -75,53 +75,41 @@ export default function RentalWizard() {
   };
 
   useEffect(() => {
+    if (!draftLoaded) return;
     (async () => {
       try {
         const [allBoats, storedRentals] = await Promise.all([getBoats(), getRentals()]);
-
-        const activeBoatIds = new Set(
-          storedRentals
-            .filter(r => r.status === "active")
-            .map(r => r.boatId)
-            .filter(Boolean)
-        );
-
-        const boatsWithAvailability = allBoats.map(b => ({
-          ...b,
-          available: !activeBoatIds.has(b.id),
-        }));
-
-        setBoats(boatsWithAvailability);
+        const out = new Set(storedRentals.filter(r => r.status === "active").map(r => r.boatId).filter(Boolean));
+        const list = allBoats.map(b => ({ id: b.id, name: b.name, available: !out.has(b.id) }));
+        setBoats(list);
+        // The dashboard starts a handover from a boat's tile: ?boat=<id>.
+        const fromTile = list.find(b => b.id === new URLSearchParams(window.location.search).get("boat") && b.available);
+        if (fromTile) setRental(prev => prev.boatId ? prev : { ...prev, boatId: fromTile.id, boatName: fromTile.name });
       } catch (error) {
         alert(getErrorMessage(error));
       }
     })();
-  }, []);
+  }, [draftLoaded]);
 
+  const update = useCallback((patch: Partial<Rental>) => setRental(prev => ({ ...prev, ...patch })), []);
 
-  const update = useCallback((patch: Partial<Rental>) => {
-    setRental(prev => ({ ...prev, ...patch }));
-  }, []);
-
-  const updateChecklist = useCallback((item: string, val: boolean) => {
-    setRental(prev => ({ ...prev, safetyChecklist: { ...prev.safetyChecklist, [item]: val } }));
-  }, []);
-
-  const [boatDamages, setBoatDamages] = useState<import("@/lib/types").Damage[]>([]);
+  const [boatDamages, setBoatDamages] = useState<Damage[]>([]);
   const refreshBoatDamages = useCallback(async () => {
     try { setBoatDamages(rental.boatId ? await getBoatDamages(rental.boatId) : []); }
     catch (e) { alert(getErrorMessage(e)); }
   }, [rental.boatId]);
   useEffect(() => { refreshBoatDamages(); }, [refreshBoatDamages]);
 
+  const licenceNeeded = Number(rental.birthYear) >= LICENCE_FROM_YEAR;
+
   const canNext = (): boolean => {
     switch (step) {
-      case 0: return !!(rental.guestName && rental.guestPhone && isValidEmail(rental.guestEmail) && rental.idPhotoPath && (rental.bornBefore1980 || rental.licenceNumber));
-      case 1: return !!(rental.boatId && rental.returnDate && rental.returnDate > rental.checkoutDate);
-      case 2: return true;
-      case 3: return true;
-      case 4: return !!(rental.depositAmount && rental.depositReceived);
-      case 5: return !!signatureDataUrl;
+      case 0: return !!(rental.guestName.trim() && rental.guestPhone.trim() && isValidEmail(rental.guestEmail)
+        && rental.idPhotoPath && rental.idPhotoBackPath && isValidBirthYear(rental.birthYear)
+        && (!licenceNeeded || rental.licencePhotoPath));
+      case 1: return !!(rental.boatId && rental.rentalFee && rental.returnDate && rental.returnDate > rental.checkoutDate);
+      case 2: return !!rental.checkoutFuel;
+      case 3: return !!(rental.depositAmount && rental.depositReceived && signatureDataUrl);
       default: return true;
     }
   };
@@ -142,9 +130,8 @@ export default function RentalWizard() {
       await saveRental(toSave);
       saved = true;
       const doc = await generateRentalPDF(toSave, RENTAL_TERMS);
-      const blob = new Blob([doc.output("arraybuffer")], { type: "application/pdf" });
-      setPdfBlob(blob);
-      setStep(6);
+      setPdfBlob(new Blob([doc.output("arraybuffer")], { type: "application/pdf" }));
+      setDone(true);
     } catch (err) {
       console.error("Could not complete rental:", err);
       alert(saved
@@ -193,362 +180,238 @@ export default function RentalWizard() {
     }
   };
 
-  return (
-    <div className="py-6">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => step === 0 ? router.push("/") : setStep(s => s - 1)} className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">Neue Miete</h1>
-          {step < 6 && <p className="text-sm text-gray-500">Schritt {step + 1} von 6 · {STEPS[step].title}</p>}
-        </div>
-      </div>
+  if (done) {
+    return (
+      <DoneScreen
+        title="Miete abgeschlossen"
+        sub={`${rental.guestName} · ${rental.boatName}`}
+        pdfLabel="Übergabe-PDF"
+        onDownload={downloadPDF}
+        email={rental.guestEmail}
+        onSend={sendEmail}
+        sending={sending}
+        sent={sent}
+      />
+    );
+  }
 
-      {restored && step < 6 && (
-        <div className="flex items-center justify-between gap-3 mb-4 px-4 py-3 rounded-xl bg-amber-50 text-sm text-amber-800">
-          <span>Angefangene Miete wiederhergestellt.</span>
-          <button onClick={startOver} className="font-medium underline">Neu beginnen</button>
-        </div>
-      )}
-
-      {/* Progress */}
-      {step < 6 && (
-        <div className="flex gap-1.5 mb-8">
-          {STEPS.slice(0, 6).map((_, i) => (
-            <div key={i} className={`h-1.5 flex-1 rounded-full transition-all ${i <= step ? "bg-brand" : "bg-gray-200"}`} />
-          ))}
-        </div>
-      )}
-
-      {/* Steps */}
-      <div className="step-enter">
-        {step === 0 && <StepGuest rental={rental} update={update} />}
-        {step === 1 && <StepRental rental={rental} update={update} boats={boats} />}
-        {step === 2 && <StepSafety rental={rental} updateChecklist={updateChecklist} />}
-        {step === 3 && <StepCondition rental={rental} update={update} boatDamages={boatDamages} onRepaired={refreshBoatDamages} />}
-        {step === 4 && <StepPayment rental={rental} update={update} />}
-        {step === 5 && <StepSign rental={rental} update={update} terms={RENTAL_TERMS} signatureDataUrl={signatureDataUrl} setSignatureDataUrl={setSignatureDataUrl} />}
-        {step === 6 && <StepDone rental={rental} downloadPDF={downloadPDF} sendEmail={sendEmail} sending={sending} sent={sent} />}
-      </div>
-
-      {/* Navigation */}
-      {step < 6 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 p-4">
-          <div className="max-w-3xl mx-auto flex gap-3">
-            {step > 0 && (
-              <Button variant="secondary" size="lg" onClick={() => setStep(s => s - 1)} className="w-auto px-6">
-                <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
-              </Button>
-            )}
-            {step < 5 ? (
-              <Button size="lg" onClick={() => setStep(s => s + 1)} disabled={!canNext()} className="flex-1 w-auto">
-                Weiter <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            ) : (
-              <Button size="lg" onClick={complete} disabled={!canNext() || saving} className="flex-1 w-auto">
-                {saving ? "Speichern…" : <>Miete abschließen <Check className="w-4 h-4 ml-2" /></>}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ─── Step Components ─── */
-
-function StepGuest({ rental, update }: { rental: Rental; update: (p: Partial<Rental>) => void }) {
-  const [uploading, setUploading] = useState<"front" | "back" | null>(null);
-
-  const uploadId = async (input: HTMLInputElement, side: "front" | "back") => {
-    const file = input.files?.[0];
-    if (!file) return;
-    setUploading(side);
-    try {
-      const dataUrl = await readAndCompressImage(file, { maxSize: 1000, quality: 0.72 });
-      // Unique name per shot: storage has no overwrite (UPDATE) policy, so "Neu aufnehmen" to the same name fails.
-      const path = await uploadDataUrl(dataUrl, "id-photos", `${rental.id}/id-${side}-${crypto.randomUUID()}.jpg`);
-      update(side === "front" ? { idPhotoPath: path } : { idPhotoBackPath: path });
-    } catch (err) {
-      alert(`Foto-Upload fehlgeschlagen: ${getErrorMessage(err)} Bitte noch einmal versuchen.`);
-    } finally {
-      setUploading(null);
-      input.value = "";
-    }
+  const leave = () => {
+    if (step === 0 && !rental.guestName && !rental.idPhotoPath) { router.push("/"); return; }
+    if (confirm("Übergabe abbrechen? Der Entwurf bleibt 24 Stunden auf diesem Gerät gespeichert.")) router.push("/");
   };
 
+  const subs = [
+    rental.boatName || "Neue Übergabe",
+    [rental.boatName, rental.guestName].filter(Boolean).join(" · "),
+    "Tippe aufs Boot, wo ein Schaden ist.",
+    rental.rentalFee ? `${rental.rentalFee} · bis ${formatDate(rental.returnDate)}` : "",
+  ];
+
   return (
-    <div className="space-y-5 pb-24">
-      <p className="text-sm text-gray-500">Fotografiere den Ausweis des Gastes, damit sind Name und Adresse erfasst. Dann nur noch Telefon und E-Mail eintragen.</p>
+    <WizardShell
+      step={step}
+      total={STEPS.length}
+      title={STEPS[step]}
+      sub={subs[step]}
+      onClose={leave}
+      onBack={step > 0 ? () => setStep(s => s - 1) : undefined}
+      primary={step < STEPS.length - 1
+        ? { label: "Weiter", onClick: () => setStep(s => s + 1), disabled: !canNext() }
+        : { label: saving ? "Speichern…" : <>Miete abschließen <Check className="h-5 w-5" /></>, onClick: complete, disabled: !canNext() || saving }}
+      banner={restored && (
+        <div className="glass flex items-center justify-between gap-3 px-5 py-3 text-[16px]">
+          <span>Angefangene Übergabe wiederhergestellt.</span>
+          <button type="button" onClick={startOver} className="font-semibold text-fjord">Neu beginnen</button>
+        </div>
+      )}
+    >
+      {step === 0 && <StepGuest rental={rental} update={update} licenceNeeded={licenceNeeded} />}
+      {step === 1 && <StepSafety rental={rental} update={update} boats={boats} />}
+      {step === 2 && (
+        <>
+          <DamageReport
+            existingDamages={boatDamages}
+            boatId={rental.boatId}
+            damages={rental.checkoutDamages}
+            onChange={damages => update({ checkoutDamages: damages })}
+            onRepaired={refreshBoatDamages}
+          />
+          <FuelGauge value={rental.checkoutFuel} onChange={v => update({ checkoutFuel: v })} />
+        </>
+      )}
+      {step === 3 && <StepContract rental={rental} update={update} signatureDataUrl={signatureDataUrl} setSignatureDataUrl={setSignatureDataUrl} />}
+    </WizardShell>
+  );
+}
 
-      {/* ID Photo Front */}
-      <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">Ausweis / Reisepass – Vorderseite *</label>
-        {rental.idPhotoPath ? (
-          <div className="relative rounded-xl overflow-hidden border border-gray-200">
-            <StoredImg path={rental.idPhotoPath} className="w-full h-48 object-cover" />
-            <button
-              onClick={() => update({ idPhotoPath: "" })}
-              className="absolute top-3 right-3 px-3 py-1.5 bg-black/60 text-white text-sm rounded-lg"
-            >
-              Neu aufnehmen
-            </button>
-          </div>
-        ) : (
-          <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-brand/30 bg-brand/5 cursor-pointer hover:bg-brand/10 transition">
-            <Camera className="w-8 h-8 text-brand mb-2" />
-            <span className="text-brand font-medium">{uploading === "front" ? "Lädt hoch…" : "Tippen, um die Vorderseite zu fotografieren"}</span>
-            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "front")} />
-          </label>
-        )}
+/* ─── Steps ─── */
+
+function StepGuest({ rental, update, licenceNeeded }: { rental: Rental; update: (p: Partial<Rental>) => void; licenceNeeded: boolean }) {
+  const key = (name: string) => () => `${rental.id}/${name}-${crypto.randomUUID()}.jpg`;
+  const emailBad = !!rental.guestEmail && !isValidEmail(rental.guestEmail);
+  const yearBad = rental.birthYear.length === 4 && !isValidBirthYear(rental.birthYear);
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <PhotoTile label="Ausweis vorne" path={rental.idPhotoPath} onChange={p => update({ idPhotoPath: p })} keyFor={key("id-front")} className="h-36 sm:h-52" />
+        <PhotoTile label="Ausweis hinten" path={rental.idPhotoBackPath} onChange={p => update({ idPhotoBackPath: p })} keyFor={key("id-back")} className="h-36 sm:h-52" />
       </div>
 
-      {/* ID Photo Back */}
-      <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">Ausweis – Rückseite <span className="text-gray-400 font-normal">(optional, bei Personalausweisen empfohlen)</span></label>
-        {rental.idPhotoBackPath ? (
-          <div className="relative rounded-xl overflow-hidden border border-gray-200">
-            <StoredImg path={rental.idPhotoBackPath} className="w-full h-48 object-cover" />
-            <button
-              onClick={() => update({ idPhotoBackPath: "" })}
-              className="absolute top-3 right-3 px-3 py-1.5 bg-black/60 text-white text-sm rounded-lg"
-            >
-              Neu aufnehmen
-            </button>
+      <List>
+        <Row label="Name" htmlFor="g-name">
+          <input id="g-name" className="row-input" value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="wie im Ausweis" autoComplete="off" />
+        </Row>
+        <Row label="Telefon" htmlFor="g-phone">
+          <input id="g-phone" type="tel" className="row-input" value={rental.guestPhone} onChange={e => update({ guestPhone: e.target.value })} placeholder="+49 …" />
+        </Row>
+        <Row label="E-Mail" htmlFor="g-mail">
+          <input id="g-mail" type="email" className={cn("row-input", emailBad && "text-danger")} value={rental.guestEmail} onChange={e => update({ guestEmail: e.target.value })} placeholder="gast@beispiel.de" aria-invalid={emailBad} />
+        </Row>
+      </List>
+
+      <List>
+        <Row>
+          <span className="flex-1 font-medium">Personen an Bord</span>
+          <div className="flex items-center rounded-xl bg-ink/[.06]">
+            <button type="button" aria-label="Eine Person weniger" className="grid h-11 w-12 place-items-center text-ink-2 disabled:opacity-30" disabled={rental.passengerCount <= 1} onClick={() => update({ passengerCount: rental.passengerCount - 1 })}><Minus className="h-5 w-5" /></button>
+            <span className="w-9 text-center text-[20px] font-bold" aria-live="polite">{rental.passengerCount}</span>
+            <button type="button" aria-label="Eine Person mehr" className="grid h-11 w-12 place-items-center text-ink-2 disabled:opacity-30" disabled={rental.passengerCount >= MAX_PASSENGERS} onClick={() => update({ passengerCount: rental.passengerCount + 1 })}><Plus className="h-5 w-5" /></button>
           </div>
-        ) : (
-          <label className="flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition">
-            <Camera className="w-8 h-8 text-gray-400 mb-2" />
-            <span className="text-gray-500 font-medium">{uploading === "back" ? "Lädt hoch…" : "Tippen, um die Rückseite zu fotografieren"}</span>
-            <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!uploading} onChange={e => uploadId(e.target, "back")} />
-          </label>
-        )}
-      </div>
-
-      <Field label="Vollständiger Name *">
-        <Input value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="Wie im Ausweis" />
-      </Field>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Telefon *">
-          <Input type="tel" value={rental.guestPhone} onChange={e => update({ guestPhone: e.target.value })} placeholder="+49..." />
-        </Field>
-        <Field label="E-Mail *">
-          <Input type="email" value={rental.guestEmail} onChange={e => update({ guestEmail: e.target.value })} placeholder="gast@beispiel.de" />
-          {rental.guestEmail && !isValidEmail(rental.guestEmail) && (
-            <p className="mt-1 text-xs text-red-500">Bitte eine gültige E-Mail-Adresse eingeben.</p>
+        </Row>
+        <Row label="Geburtsjahr" htmlFor="g-year">
+          <input
+            id="g-year"
+            inputMode="numeric"
+            maxLength={4}
+            className={cn("row-input", yearBad && "text-danger")}
+            value={rental.birthYear}
+            onChange={e => {
+              const birthYear = e.target.value.replace(/\D/g, "").slice(0, 4);
+              const before = isValidBirthYear(birthYear) && Number(birthYear) < LICENCE_FROM_YEAR;
+              update({ birthYear, bornBefore1980: before, hasLicence: !before && !!rental.licencePhotoPath });
+            }}
+            placeholder="z. B. 1972"
+            aria-invalid={yearBad}
+          />
+          {isValidBirthYear(rental.birthYear) && (
+            <span className="shrink-0 text-[15px] text-ink-2">{licenceNeeded ? "Führerschein nötig" : "kein Führerschein nötig"}</span>
           )}
-        </Field>
-      </div>
+        </Row>
+      </List>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Nationalität">
-          <Input value={rental.nationality} onChange={e => update({ nationality: e.target.value })} placeholder="z. B. deutsch" />
-        </Field>
-        <Field label="Ausweisnummer" optional>
-          <Input value={rental.idNumber} onChange={e => update({ idNumber: e.target.value })} placeholder="Pass- / Ausweisnr." />
-        </Field>
-      </div>
-
-      <Field label="Personen an Bord (inkl. Mieter)">
-        <div className="flex items-center gap-4">
-          <button className="w-12 h-12 rounded-xl border border-gray-200 text-xl font-bold hover:bg-gray-100 transition" onClick={() => update({ passengerCount: Math.max(1, rental.passengerCount - 1) })}>−</button>
-          <span className="text-2xl font-bold w-10 text-center">{rental.passengerCount}</span>
-          <button className="w-12 h-12 rounded-xl border border-gray-200 text-xl font-bold hover:bg-gray-100 transition" onClick={() => update({ passengerCount: Math.min(4, rental.passengerCount + 1) })}>+</button>
-        </div>
-      </Field>
-
-      <Checkbox
-        checked={rental.bornBefore1980}
-        onChange={v => update({ bornBefore1980: v })}
-        label="Vor 1980 geboren (kein Bootsführerschein nötig)"
-      />
-
-      <Field label="Bootsführerschein">
-        <Input
-          value={rental.licenceNumber}
-          onChange={e => update({ licenceNumber: e.target.value, hasLicence: e.target.value.length > 0 })}
-          placeholder="Führerscheinnummer (leer lassen, wenn keiner)"
+      {licenceNeeded && (
+        <PhotoTile
+          label="Bootsführerschein fotografieren"
+          path={rental.licencePhotoPath}
+          onChange={p => update({ licencePhotoPath: p, hasLicence: !!p })}
+          keyFor={key("licence")}
+          className="h-32 sm:h-40"
         />
-      </Field>
-
-      {!rental.bornBefore1980 && !rental.licenceNumber && (
-        <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-          Zum Weitermachen „Vor 1980 geboren“ ankreuzen oder eine Führerscheinnummer eintragen.
-        </p>
       )}
-    </div>
+    </>
   );
 }
 
-function StepRental({ rental, update, boats }: { rental: Rental; update: (p: Partial<Rental>) => void; boats: {id:string;name:string;available:boolean}[] }) {
+function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Partial<Rental>) => void; boats: BoatOption[] }) {
+  const pickable = boats.filter(b => b.available || b.id === rental.boatId);
+  const toggle = (item: string) => update({ safetyChecklist: { ...rental.safetyChecklist, [item]: !rental.safetyChecklist[item] } });
+
   return (
-    <div className="space-y-5 pb-24">
-      <Field label="Boot *">
-        <Select value={rental.boatId} onChange={e => {
-          const boat = boats.find(b => b.id === e.target.value);
-          update({ boatId: e.target.value, boatName: boat?.name || "" });
-        }}>
-          <option value="">Boot wählen…</option>
-          {boats
-  .filter(b => b.available)
-  .map(b => (
-    <option key={b.id} value={b.id}>
-      {b.name}
-    </option>
-  ))}
-        </Select>
-      </Field>
-
-      <Field label="Übergabe (Datum und Uhrzeit)">
-        <Input type="datetime-local" value={rental.checkoutDate} onChange={e => update({ checkoutDate: e.target.value })} />
-      </Field>
-
-      <Field label="Rückgabe *">
-        <Input type="datetime-local" value={rental.returnDate} onChange={e => update({ returnDate: e.target.value })} />
-      </Field>
-    </div>
-  );
-}
-
-function StepSafety({ rental, updateChecklist }: { rental: Rental; updateChecklist: (item: string, val: boolean) => void }) {
-  const allChecked = Object.values(rental.safetyChecklist).every(Boolean);
-  return (
-    <div className="space-y-2 pb-24">
-      <p className="text-sm text-gray-500 mb-4">Jeden Punkt vor der Abfahrt mit dem Gast durchgehen.</p>
-      {SAFETY_ITEMS.map(item => (
-        <Checkbox key={item} checked={rental.safetyChecklist[item] || false} onChange={v => updateChecklist(item, v)} label={item} />
-      ))}
-      {allChecked && (
-        <div className="mt-4 p-3 rounded-xl bg-green-50 text-green-700 text-sm font-medium text-center">✓ Alle Sicherheitspunkte bestätigt</div>
+    <>
+      {(!rental.boatId || pickable.length > 1) && pickable.length > 0 && (
+        <Segmented
+          label="Boot"
+          value={rental.boatId}
+          onChange={id => update({ boatId: id, boatName: boats.find(b => b.id === id)?.name ?? "" })}
+          options={pickable.map(b => ({ value: b.id, label: b.name }))}
+        />
       )}
-    </div>
-  );
-}
+      {boats.length > 0 && pickable.length === 0 && (
+        <p className="glass px-5 py-4 text-[17px] text-warn">Alle Boote sind unterwegs. Erst eine Rückgabe abschließen.</p>
+      )}
 
-function StepCondition({ rental, update, boatDamages, onRepaired }: { rental: Rental; update: (p: Partial<Rental>) => void; boatDamages: import("@/lib/types").Damage[]; onRepaired: () => void }) {
-  return (
-    <div className="space-y-5 pb-24">
-      <DamageReport
-        existingDamages={boatDamages}
-        boatId={rental.boatId}
-        damages={rental.checkoutDamages}
-        onChange={(damages) => update({ checkoutDamages: damages })}
-        onRepaired={onRepaired}
+      <Segmented
+        label="Mietdauer"
+        value={rental.rentalFee}
+        onChange={v => update({ rentalFee: v })}
+        options={BOAT_RATES.map(r => ({ value: rateValue(r), label: r.label, sub: r.fee }))}
       />
-      <Field label="Tankstand">
-        <Select value={rental.checkoutFuel} onChange={e => update({ checkoutFuel: e.target.value })}>
-          {FUEL_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-        </Select>
-      </Field>
-    </div>
-  );
-}
 
-function StepPayment({ rental, update }: { rental: Rental; update: (p: Partial<Rental>) => void }) {
-  return (
-    <div className="space-y-5 pb-24">
-      <p className="text-sm text-gray-500">Bootsmiete eintragen und bestätigen, dass die Kaution eingegangen ist.</p>
+      <List>
+        <Row label="Übergabe" htmlFor="r-out">
+          <input id="r-out" type="datetime-local" className="row-input" value={rental.checkoutDate} onChange={e => update({ checkoutDate: e.target.value })} />
+        </Row>
+        <Row label="Rückgabe" htmlFor="r-back">
+          <input id="r-back" type="datetime-local" className={cn("row-input", rental.returnDate && rental.returnDate <= rental.checkoutDate && "text-danger")} value={rental.returnDate} onChange={e => update({ returnDate: e.target.value })} />
+        </Row>
+      </List>
 
-      <Field label="Bootsmiete" optional>
-        <Input value={rental.rentalFee} onChange={e => update({ rentalFee: e.target.value })} placeholder="z. B. 8000 NOK" />
-      </Field>
-
-      <Field label="Kaution">
-        <Select value={rental.depositAmount} onChange={e => update({ depositAmount: e.target.value })}>
-          <option value="">Kaution wählen…</option>
-          <option value="5000 NOK">5.000 NOK</option>
-          <option value="10000 NOK">10.000 NOK</option>
-        </Select>
-      </Field>
-
-      <div className="space-y-1 mt-4 p-4 bg-gray-50 rounded-xl">
-        <Checkbox checked={rental.depositReceived} onChange={v => update({ depositReceived: v })} label="Kaution erhalten" />
-      </div>
-
-      <PaymentQR />
-    </div>
-  );
-}
-
-function StepSign({ rental, update, terms, signatureDataUrl, setSignatureDataUrl }: { rental: Rental; update: (p: Partial<Rental>) => void; terms: string; signatureDataUrl: string; setSignatureDataUrl: (v: string) => void }) {
-  const [showFullContract, setShowFullContract] = useState(false);
-
-  return (
-    <div className="space-y-5 pb-24">
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <label className="block text-sm font-medium text-gray-600">Mietbedingungen</label>
-          <button
-            onClick={() => setShowFullContract(true)}
-            className="text-xs text-brand font-medium underline"
-          >
-            Vollbild
-          </button>
-        </div>
-        <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700 whitespace-pre-line">
-          {terms}
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-600 mb-2">Unterschrift des Gastes *</label>
-        <SignaturePad value={signatureDataUrl} onChange={setSignatureDataUrl} />
-      </div>
-
-      {showFullContract && (
-        <div className="fixed inset-0 z-50 bg-white flex flex-col">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white sticky top-0">
-            <span className="font-semibold text-base">Mietbedingungen</span>
+      <div className="grid min-h-[330px] flex-1 auto-rows-fr grid-cols-2 gap-3 sm:min-h-[300px] sm:gap-4 landscape:min-h-[210px] landscape:grid-cols-3">
+        {SAFETY_ITEMS.map((item, i) => {
+          const on = !!rental.safetyChecklist[item];
+          const Icon = SAFETY_ICONS[i] ?? Check;
+          return (
             <button
-              onClick={() => setShowFullContract(false)}
-              className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-xl font-bold text-gray-500"
+              key={item}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              onClick={() => toggle(item)}
+              className={cn(
+                "flex flex-col justify-between gap-2 rounded-3xl p-4 text-left text-[16px] font-semibold leading-snug transition active:scale-[0.98] sm:p-5 sm:text-[19px]",
+                on ? "bg-navy text-white shadow-lift" : "glass text-ink"
+              )}
             >
-              ✕
+              <span className="flex items-start justify-between">
+                <Icon className={cn("h-8 w-8 sm:h-9 sm:w-9", !on && "text-fjord")} strokeWidth={1.8} />
+                <span className={cn("grid h-8 w-8 place-items-center rounded-full transition", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
+                  {on && <Check className="h-5 w-5" strokeWidth={3} />}
+                </span>
+              </span>
+              {item.replace(" (6 an Bord)", "")}
             </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-5 text-sm text-gray-700 whitespace-pre-line leading-relaxed">
-            {terms}
-          </div>
-        </div>
-      )}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
-function StepDone({ rental, downloadPDF, sendEmail, sending, sent }: {
-  rental: Rental; downloadPDF: () => void; sendEmail: () => void; sending: boolean; sent: boolean;
+function StepContract({ rental, update, signatureDataUrl, setSignatureDataUrl }: {
+  rental: Rental; update: (p: Partial<Rental>) => void; signatureDataUrl: string; setSignatureDataUrl: (v: string) => void;
 }) {
+  const [showTerms, setShowTerms] = useState(false);
+
   return (
-    <div className="text-center py-8 space-y-6">
-      <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
-        <Check className="w-10 h-10 text-green-600" size={40} />
-      </div>
-      <div>
-        <h2 className="text-2xl font-bold">Miete abgeschlossen</h2>
-        <p className="text-gray-500 mt-1">{rental.guestName} — {rental.boatName}</p>
-      </div>
+    <>
+      <List>
+        <Row label="Kaution">
+          <Segmented
+            label="Kaution"
+            compact
+            className="flex-1"
+            value={rental.depositAmount}
+            onChange={v => update({ depositAmount: v })}
+            options={DEPOSIT_OPTIONS.map(o => ({ value: o, label: formatNok(parseNok(o)) }))}
+          />
+        </Row>
+        <Toggle checked={rental.depositReceived} onChange={v => update({ depositReceived: v })} label="Kaution erhalten" />
+        <Row onClick={() => setShowTerms(true)}>
+          <span className="flex-1 font-medium">Mietbedingungen</span>
+          <span className="text-[16px] font-semibold text-fjord">Lesen</span>
+          <ChevronRight className="h-5 w-5 text-ink-3" />
+        </Row>
+      </List>
 
-      <div className="space-y-3 max-w-sm mx-auto">
-        <Button size="lg" onClick={downloadPDF}>
-          <Download className="w-5 h-5 mr-2" /> Übergabe-PDF herunterladen
-        </Button>
+      <SignaturePad value={signatureDataUrl} onChange={setSignatureDataUrl} name={rental.guestName} />
 
-        {rental.guestEmail && (
-          <Button size="lg" variant={sent ? "secondary" : "primary"} onClick={sendEmail} disabled={sending || sent}>
-            <Send className="w-5 h-5 mr-2" /> {sent ? "E-Mail gesendet ✓" : sending ? "Wird gesendet…" : `An ${rental.guestEmail} senden`}
-          </Button>
-        )}
-
-        <Button size="lg" variant="secondary" onClick={() => window.location.href = "/"}>
-          Zur Übersicht
-        </Button>
-      </div>
-    </div>
+      {showTerms && (
+        <Sheet title="Mietbedingungen" onClose={() => setShowTerms(false)} tall>
+          <div className="whitespace-pre-line text-[17px] leading-relaxed text-ink">{RENTAL_TERMS}</div>
+          <Button size="lg" className="mt-6 w-full" onClick={() => setShowTerms(false)}>Gelesen</Button>
+        </Sheet>
+      )}
+    </>
   );
 }
-
-/* ─── Helpers ─── */
