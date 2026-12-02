@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { rowToBoat, rowToDamage, damageToRow, rowToRental, rentalToRow, rowWithDamagesToRental } from "./mappers";
+import { rowToBoat, rowToDamage, damageToRow, rowToRental, rentalToRow, rowWithDamagesToRental, toTimestamp } from "./mappers";
 import type { Rental, Damage } from "./types";
 
 describe("rowToBoat", () => {
@@ -91,5 +91,21 @@ describe("rental <-> row", () => {
     const rebuilt = rowWithDamagesToRental(row);
     expect(rebuilt).toEqual({ ...rental, checkoutDamages: [out], checkinDamages: [back] });
     expect(rowWithDamagesToRental({ ...rentalToRow(rental), damages: null })).toEqual(rental);
+  });
+});
+
+describe("toTimestamp", () => {
+  it("treats a datetime-local value as device-local time, not UTC", () => {
+    const local = "2026-12-03T15:00";
+    const d = new Date(toTimestamp(local)!);
+    expect(d.getHours()).toBe(15);
+    expect(d.getMinutes()).toBe(0);
+    expect(toTimestamp(local)!.endsWith("Z")).toBe(true);
+  });
+  it("keeps the instant of values that already have an offset", () => {
+    expect(toTimestamp("2026-12-03T14:00:00+00:00")).toBe("2026-12-03T14:00:00.000Z");
+  });
+  it("maps empty to null", () => {
+    expect(toTimestamp("")).toBeNull();
   });
 });

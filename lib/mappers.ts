@@ -62,9 +62,9 @@ export function rentalToRow(r: Rental) {
     signature_path: r.signaturePath || null,
     boat_id: r.boatId || null,
     boat_name: r.boatName,
-    checkout_date: r.checkoutDate || null,
-    return_date: r.returnDate || null,
-    actual_return: r.actualReturn || null,
+    checkout_date: toTimestamp(r.checkoutDate),
+    return_date: toTimestamp(r.returnDate),
+    actual_return: toTimestamp(r.actualReturn),
     safety_checklist: r.safetyChecklist,
     checkout_fuel: r.checkoutFuel,
     checkin_fuel: r.checkinFuel,
@@ -124,4 +124,13 @@ export function rowWithDamagesToRental({ damages, ...row }: any): Rental {
     (d.phase === "checkin" ? checkin : checkout).push(rowToDamage(d));
   }
   return rowToRental(row, checkout, checkin);
+}
+
+/**
+ * Date inputs give device-local wall time without an offset ("2026-12-03T15:00").
+ * Postgres would read that as UTC, so convert to a real instant first.
+ * Strings that already carry an offset (loaded from the DB, toISOString) keep their instant.
+ */
+export function toTimestamp(value: string): string | null {
+  return value ? new Date(value).toISOString() : null;
 }
