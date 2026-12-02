@@ -5,7 +5,8 @@ import { getRentals } from "@/lib/storage";
 import { Rental } from "@/lib/types";
 import { formatDate, getErrorMessage } from "@/lib/utils";
 import Button from "@/components/ui/button";
-import { Plus, Ship, ArrowRight, Clock, CheckCircle2, Search, Settings } from "lucide-react";
+import { Plus, Ship, ArrowRight, Clock, CheckCircle2, Search, Settings, LogOut } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -26,6 +27,16 @@ export default function Dashboard() {
     })();
   }, []);
 
+  const logout = async () => {
+    if (!confirm("Log out on this device?")) return;
+    // Drafts can hold guest data; don't leave them for the next person on a shared device.
+    try {
+      Object.keys(localStorage).filter(k => k === "rental-draft" || k.startsWith("return-draft-")).forEach(k => localStorage.removeItem(k));
+    } catch {}
+    await createClient().auth.signOut();
+    window.location.href = "/login";
+  };
+
   const active = rentals.filter(r => r.status === "active");
   const completed = rentals.filter(r => r.status === "completed");
   const filtered = search
@@ -42,7 +53,8 @@ export default function Dashboard() {
           <p className="text-sm text-gray-500 mt-0.5">Boat Rental</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => router.push("/config")} className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><Settings className="w-5 h-5 text-gray-500" /></button>
+          <button onClick={logout} aria-label="Log out" title="Log out" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><LogOut className="w-5 h-5 text-gray-500" /></button>
+          <button onClick={() => router.push("/config")} aria-label="Settings" title="Settings" className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center transition"><Settings className="w-5 h-5 text-gray-500" /></button>
           <Button size="md" onClick={() => router.push("/rental/new")}>
             <Plus className="w-5 h-5 mr-2" /> New Rental
           </Button>
