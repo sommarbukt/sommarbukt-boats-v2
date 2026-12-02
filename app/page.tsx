@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getBoats, getRentals } from "@/lib/storage";
 import { Boat, Rental } from "@/lib/types";
-import { cn, formatNok, formatShortDate, formatWeekdayTime, getErrorMessage, parseNok } from "@/lib/utils";
+import { cn, dayOf, formatDay, formatNok, formatShortDate, getErrorMessage, parseNok } from "@/lib/utils";
 import Button, { IconButton } from "@/components/ui/button";
 import Sheet from "@/components/ui/sheet";
 import { ChevronRight, LogOut, MoreHorizontal, Search, Settings, X } from "lucide-react";
@@ -127,7 +127,7 @@ export default function Dashboard() {
 
 function boatState(rental?: Rental) {
   const overdue = !!rental?.returnDate && new Date(rental.returnDate) < new Date();
-  return { overdue, time: rental ? formatWeekdayTime(rental.returnDate) : "" };
+  return { overdue, time: rental?.returnDate ? formatDay(dayOf(rental.returnDate)) : "" };
 }
 
 function BoatRow({ boat, rental }: { boat: Boat; rental?: Rental }) {

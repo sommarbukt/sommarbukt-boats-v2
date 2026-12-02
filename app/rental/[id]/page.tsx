@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { getRental, deleteRental } from "@/lib/storage";
 import { Rental, RENTAL_TERMS } from "@/lib/types";
-import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, parseNok, sanitizeFilename } from "@/lib/utils";
+import { blobToBase64, cn, escapeHtml, formatDate, formatDeadline, formatNok, getErrorMessage, parseNok, sanitizeFilename } from "@/lib/utils";
 import { generateRentalPDF, generateReturnPDF } from "@/lib/pdf";
 import Button, { IconButton } from "@/components/ui/button";
 import Sheet from "@/components/ui/sheet";
@@ -125,7 +125,7 @@ export default function RentalDetail() {
         ]} />
         <Group title="Miete" rows={[
           ["Übergabe", formatDate(rental.checkoutDate)],
-          ["Rückgabe", formatDate(rental.returnDate)],
+          ["Rückgabe", formatDeadline(rental.returnDate)],
           ...(rental.actualReturn ? [["Zurück", formatDate(rental.actualReturn)] as [string, string]] : []),
           ...(rental.rentalFee ? [["Bootsmiete", rental.rentalFee] as [string, string]] : []),
         ]} />

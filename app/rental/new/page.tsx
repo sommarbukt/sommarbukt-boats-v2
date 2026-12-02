@@ -6,7 +6,7 @@ import {
   newRental,
 } from "@/lib/types";
 import { saveRental, getRentals, getBoatDamages, getBoats } from "@/lib/storage";
-import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
+import { addDays, blobToBase64, cn, dayOf, escapeHtml, formatDate, formatDay, formatDeadline, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
 import { generateRentalPDF } from "@/lib/pdf";
 import { uploadDataUrl } from "@/lib/upload";
 import WizardShell from "@/components/wizard-shell";
@@ -20,11 +20,15 @@ import SignaturePad from "@/components/signature-pad";
 import DamageReport from "@/components/damage-report";
 import FuelGauge from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
+import DayStrip from "@/components/day-strip";
 import { Check, ChevronRight, LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound, Minus, Plus, type LucideIcon } from "lucide-react";
 
 const STEPS = ["Mieter", "Sicherheit", "Zustand", "Vertrag"];
 const DRAFT_KEY = "rental-draft";
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Contract §6.1: the boat is due back by 10:00; handover is from 15:00 on arrival day. */
+const RETURN_BY = "10:00";
+const HANDOVER_FROM = "15:00";
 const SAFETY_ICONS: LucideIcon[] = [LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound];
 
 type BoatOption = { id: string; name: string; available: boolean };
@@ -163,7 +167,7 @@ export default function RentalWizard() {
         body: JSON.stringify({
           to: rental.guestEmail,
           subject: `Sommarbukt Bootsmietvertrag - ${rental.boatName}`,
-          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>im Anhang findest du deinen Bootsmietvertrag.</p><p>Boot: ${escapeHtml(rental.boatName)}<br>Übergabe: ${escapeHtml(formatDate(rental.checkoutDate))}<br>Rückgabe: ${escapeHtml(formatDate(rental.returnDate))}</p><p>Denk dran: Vor der Rückgabe volltanken.</p><p>Petri Heil und eine gute Zeit auf dem Fjord!<br>Dein Sommarbukt-Team</p>`,
+          html: `<p>Hallo ${escapeHtml(rental.guestName)},</p><p>im Anhang findest du deinen Bootsmietvertrag.</p><p>Boot: ${escapeHtml(rental.boatName)}<br>Übergabe: ${escapeHtml(formatDate(rental.checkoutDate))}<br>Rückgabe: ${escapeHtml(formatDeadline(rental.returnDate))}</p><p>Denk dran: Vor der Rückgabe volltanken.</p><p>Petri Heil und eine gute Zeit auf dem Fjord!<br>Dein Sommarbukt-Team</p>`,
           pdfBase64: base64,
           pdfFilename: `sommarbukt-uebergabe-${rental.id.slice(0, 8)}.pdf`,
         }),
@@ -204,7 +208,7 @@ export default function RentalWizard() {
     rental.boatName || "Neue Übergabe",
     [rental.boatName, rental.guestName].filter(Boolean).join(" · "),
     "Tippe aufs Boot, wo ein Schaden ist.",
-    rental.returnDate ? `${rental.boatName} · bis ${formatDate(rental.returnDate)}` : rental.boatName,
+    rental.returnDate ? `${rental.boatName} · ${formatDeadline(rental.returnDate)}` : rental.boatName,
   ];
 
   return (
@@ -317,6 +321,18 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
   const pickable = boats.filter(b => b.available || b.id === rental.boatId);
   const toggle = (item: string) => update({ safetyChecklist: { ...rental.safetyChecklist, [item]: !rental.safetyChecklist[item] } });
 
+  // Only days are picked. Handover keeps the real clock time when it is today
+  // (evidence); the return is due by 10:00 on its day, as the contract says.
+  const [editOut, setEditOut] = useState(false);
+  const today = dayOf(new Date());
+  const outDay = dayOf(rental.checkoutDate || new Date());
+  const backDay = rental.returnDate ? dayOf(rental.returnDate) : "";
+  const setOut = (day: string) => {
+    const now = new Date();
+    const time = day === today ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` : HANDOVER_FROM;
+    update({ checkoutDate: `${day}T${time}`, ...(backDay && backDay <= day ? { returnDate: "" } : {}) });
+  };
+
   return (
     <>
       {(!rental.boatId || pickable.length > 1) && pickable.length > 0 && (
@@ -332,12 +348,25 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
       )}
 
       <List>
-        <Row label="Übergabe" htmlFor="r-out">
-          <input id="r-out" type="datetime-local" className="row-input" value={rental.checkoutDate} onChange={e => update({ checkoutDate: e.target.value })} />
+        <Row label="Übergabe">
+          <span className="min-w-0 flex-1 truncate font-semibold">{outDay === today ? <>Heute<span className="hidden sm:inline">, {formatDay(outDay)}</span></> : formatDay(outDay)}</span>
+          <button type="button" onClick={() => setEditOut(v => !v)} className="text-[16px] font-semibold text-fjord">
+            {editOut ? "Fertig" : "Ändern"}
+          </button>
         </Row>
-        <Row label="Rückgabe" htmlFor="r-back">
-          <input id="r-back" type="datetime-local" className={cn("row-input", rental.returnDate && rental.returnDate <= rental.checkoutDate && "text-danger")} value={rental.returnDate} onChange={e => update({ returnDate: e.target.value })} />
+        {editOut && (
+          <div className="!border-t-0 px-4 pb-4 sm:px-5">
+            <DayStrip label="Tag der Übergabe" value={outDay} from={addDays(today, -7)} count={15} onChange={setOut} />
+          </div>
+        )}
+        <Row label="Rückgabe">
+          <span className={cn("flex-1 font-semibold", !backDay && "font-normal text-ink-3")}>
+            {backDay ? `${formatDay(backDay)}, bis ${Number(RETURN_BY.split(":")[0])} Uhr` : "Tag wählen"}
+          </span>
         </Row>
+        <div className="!border-t-0 px-4 pb-4 sm:px-5">
+          <DayStrip label="Tag der Rückgabe" value={backDay} from={addDays(outDay, 1)} count={14} onChange={day => update({ returnDate: `${day}T${RETURN_BY}` })} />
+        </div>
       </List>
 
       <div className="grid min-h-[330px] flex-1 auto-rows-fr grid-cols-2 gap-3 sm:min-h-[300px] sm:gap-4 landscape:min-h-[210px] landscape:grid-cols-3">

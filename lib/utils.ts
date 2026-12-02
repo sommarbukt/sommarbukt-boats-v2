@@ -69,13 +69,6 @@ export function formatNok(n: number): string {
   return `${n.toLocaleString("de-DE")} NOK`;
 }
 
-/** "Fr, 10:00" */
-export function formatWeekdayTime(iso: string) {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("de-DE", { weekday: "short" })}, ${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`;
-}
-
 /** "07.06." */
 export function formatShortDate(iso: string) {
   if (!iso) return "-";
@@ -85,4 +78,30 @@ export function formatShortDate(iso: string) {
 export function isValidBirthYear(year: string): boolean {
   const y = Number(year);
   return /^\d{4}$/.test(year) && y >= 1900 && y <= new Date().getFullYear();
+}
+
+/** Local calendar day "YYYY-MM-DD" of a date, an ISO string or a datetime-local value. */
+export function dayOf(value: Date | string): string {
+  const d = typeof value === "string" ? new Date(value) : value;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T12:00`);
+  d.setDate(d.getDate() + n);
+  return dayOf(d);
+}
+
+/** "Sa 05.12." */
+export function formatDay(day: string): string {
+  const d = new Date(`${day}T12:00`);
+  return `${d.toLocaleDateString("de-DE", { weekday: "short" })} ${d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}`;
+}
+
+/** Return deadline as the contract states it: "Sa 05.12.2026, bis 10 Uhr". */
+export function formatDeadline(iso: string): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  const time = d.getMinutes() ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : String(d.getHours());
+  return `${d.toLocaleDateString("de-DE", { weekday: "short" })} ${d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}, bis ${time} Uhr`;
 }

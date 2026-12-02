@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import { Damage, Rental } from "./types";
-import { formatDate, formatNok, parseNok } from "./utils";
+import { formatDate, formatDeadline, formatNok, parseNok } from "./utils";
 import { dataUrlFromPath } from "./upload";
 
 type RGB = [number, number, number];
@@ -367,7 +367,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   y = panelPair(doc, y, ["Mieter", guest], ["Miete", [
     ["Boot", rental.boatName],
     ["Übergabe", formatDate(rental.checkoutDate)],
-    ["Rückgabe", formatDate(rental.returnDate)],
+    ["Rückgabe", formatDeadline(rental.returnDate)],
     ["Tankstand", rental.checkoutFuel],
     ...(rental.rentalFee ? [["Bootsmiete", amount(rental.rentalFee)] as [string, string]] : []),
     ["Kaution", `${amount(rental.depositAmount)} · ${rental.depositReceived ? "erhalten" : "nicht erhalten"}`],
@@ -429,7 +429,7 @@ export async function generateReturnPDF(rental: Rental): Promise<jsPDF> {
 
   y = panelPair(doc, y, ["Miete", [
     ["Übergabe", formatDate(rental.checkoutDate)],
-    ["Rückgabe geplant", formatDate(rental.returnDate)],
+    ["Rückgabe geplant", formatDeadline(rental.returnDate)],
     ["Zurückgegeben", formatDate(rental.actualReturn)],
     ...(rental.rentalFee ? [["Bootsmiete", amount(rental.rentalFee)] as [string, string]] : []),
   ]], ["Zustand", [
