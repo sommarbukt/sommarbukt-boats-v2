@@ -3,6 +3,7 @@ const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      screens: { short: { raw: "(max-height: 820px)" } },
       colors: {
         ink: { DEFAULT: "#0B1426", 2: "#5A6578", 3: "#97A0AF" },
         navy: { DEFAULT: "#1B2A4A", dark: "#121D33" },

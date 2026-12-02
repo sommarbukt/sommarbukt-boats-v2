@@ -28,6 +28,7 @@ const DRAFT_KEY = "rental-draft";
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** Contract §6.1: the boat is due back by 10:00; handover is from 15:00 on arrival day. */
 const RETURN_BY = "10:00";
+const PHOTO_H = "h-32 sm:h-48 short:h-28 short:sm:h-32";
 const HANDOVER_FROM = "15:00";
 const SAFETY_ICONS: LucideIcon[] = [LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound];
 
@@ -257,9 +258,12 @@ function StepGuest({ rental, update, licenceNeeded }: { rental: Rental; update: 
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <PhotoTile label="Ausweis vorne" path={rental.idPhotoPath} onChange={p => update({ idPhotoPath: p })} keyFor={key("id-front")} className="h-36 sm:h-52" />
-        <PhotoTile label="Ausweis hinten" path={rental.idPhotoBackPath} onChange={p => update({ idPhotoBackPath: p })} keyFor={key("id-back")} className="h-36 sm:h-52" />
+      <div className={cn("grid gap-3 sm:gap-4", licenceNeeded ? "grid-cols-3" : "grid-cols-2")}>
+        <PhotoTile label="Ausweis vorne" path={rental.idPhotoPath} onChange={p => update({ idPhotoPath: p })} keyFor={key("id-front")} className={PHOTO_H} compact={licenceNeeded} />
+        <PhotoTile label="Ausweis hinten" path={rental.idPhotoBackPath} onChange={p => update({ idPhotoBackPath: p })} keyFor={key("id-back")} className={PHOTO_H} compact={licenceNeeded} />
+        {licenceNeeded && (
+          <PhotoTile label="Führerschein" path={rental.licencePhotoPath} onChange={p => update({ licencePhotoPath: p, hasLicence: !!p })} keyFor={key("licence")} className={PHOTO_H} compact={licenceNeeded} />
+        )}
       </div>
 
       <List>
@@ -304,15 +308,6 @@ function StepGuest({ rental, update, licenceNeeded }: { rental: Rental; update: 
         </Row>
       </List>
 
-      {licenceNeeded && (
-        <PhotoTile
-          label="Bootsführerschein fotografieren"
-          path={rental.licencePhotoPath}
-          onChange={p => update({ licencePhotoPath: p, hasLicence: !!p })}
-          keyFor={key("licence")}
-          className="h-32 sm:h-40"
-        />
-      )}
     </>
   );
 }
@@ -369,7 +364,7 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
         </div>
       </List>
 
-      <div className="grid min-h-[330px] flex-1 auto-rows-fr grid-cols-2 gap-3 sm:min-h-[300px] sm:gap-4 landscape:min-h-[210px] landscape:grid-cols-3">
+      <div className="grid min-h-[330px] flex-1 auto-rows-fr grid-cols-2 gap-3 sm:min-h-[300px] sm:gap-4 short:min-h-[200px] landscape:min-h-[180px] landscape:grid-cols-3">
         {SAFETY_ITEMS.map((item, i) => {
           const on = !!rental.safetyChecklist[item];
           const Icon = SAFETY_ICONS[i] ?? Check;

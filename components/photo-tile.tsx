@@ -10,8 +10,10 @@ import { cn, getErrorMessage } from "@/lib/utils";
  * Takes a photo with the back camera and uploads it to the id-photos bucket.
  * `keyFor` must return a fresh key per shot: storage has no overwrite policy.
  */
-export default function PhotoTile({ label, path, onChange, keyFor, className }: {
+export default function PhotoTile({ label, path, onChange, keyFor, className, compact }: {
   label: string; path: string; onChange: (path: string) => void; keyFor: () => string; className?: string;
+  /** Narrow tile: the done badge shows only the check mark. */
+  compact?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -40,7 +42,7 @@ export default function PhotoTile({ label, path, onChange, keyFor, className }: 
         <StoredImg path={path} className="h-full w-full rounded-2xl object-cover" />
         <span className="absolute bottom-4 left-4 flex sm:bottom-5 sm:left-5 items-center gap-1.5 rounded-full bg-white/90 p-1.5 sm:pr-3 text-[15px] font-semibold text-ink">
           <span className="grid h-6 w-6 place-items-center rounded-full bg-ok text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
-          <span className="hidden sm:inline">{label}</span>
+          <span className={compact ? "sr-only" : "hidden sm:inline"}>{label}</span>
         </span>
         <label className="absolute bottom-4 right-4 flex sm:bottom-5 sm:right-5 cursor-pointer items-center gap-1.5 rounded-full bg-ink/60 px-3 py-1.5 text-[15px] font-medium text-white backdrop-blur">
           <RotateCcw className="h-4 w-4" /> {busy ? "Lädt…" : "Neu"}

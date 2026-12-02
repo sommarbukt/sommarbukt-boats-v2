@@ -33,7 +33,7 @@ export default function SignaturePad({ value, onChange, name }: Props) {
   };
 
   return (
-    <div className="glass flex min-h-[220px] flex-1 flex-col gap-3 p-5">
+    <div className="glass flex min-h-[220px] flex-1 flex-col gap-3 p-5 short:min-h-[170px] short:p-4">
       <div className="flex items-center justify-between text-[18px]">
         <span className="font-semibold">Unterschrift {name}</span>
         <button type="button" onClick={clear} className="font-semibold text-fjord">Löschen</button>

@@ -9,7 +9,7 @@ export default function Toggle({ checked, onChange, label }: { checked: boolean;
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-[17px] font-medium sm:min-h-[64px] sm:gap-4 sm:px-5 sm:text-[18px]"
+      className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-[17px] font-medium sm:min-h-[64px] sm:gap-4 sm:px-5 sm:text-[18px] short:min-h-[50px] short:sm:min-h-[54px]"
     >
       <span className="flex-1">{label}</span>
       <span className={cn("relative h-[34px] w-14 shrink-0 rounded-full transition-colors", checked ? "bg-ok" : "bg-ink/15")}>

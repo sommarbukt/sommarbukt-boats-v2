@@ -109,10 +109,10 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
         })}
       />
 
-      <div className="flex min-h-[200px] flex-auto items-center justify-center rounded-3xl bg-white p-5 shadow-glass">
+      <div className="flex min-h-[200px] flex-auto items-center justify-center rounded-3xl bg-white p-5 shadow-glass short:min-h-[140px] short:p-3">
         <div className="relative max-h-full cursor-crosshair select-none" onClick={handleImageTap}>
           {/* Box must equal the drawn image: marker positions are stored as % of it. */}
-          <img src={current.src} alt={`Boot, Ansicht ${current.label}`} className="pointer-events-none block h-auto max-h-[42dvh] w-auto max-w-full" draggable={false} />
+          <img src={current.src} alt={`Boot, Ansicht ${current.label}`} className="pointer-events-none block h-auto max-h-[42dvh] w-auto max-w-full short:max-h-[30dvh]" draggable={false} />
           {existingHere.map(d => marker(d, true))}
           {newHere.map(d => marker(d, false))}
         </div>

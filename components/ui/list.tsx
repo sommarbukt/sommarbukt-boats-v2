@@ -16,7 +16,7 @@ export function Row({ label, children, className, onClick, htmlFor }: {
       {children}
     </>
   );
-  const cls = cn("flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-[17px] sm:min-h-[64px] sm:gap-4 sm:px-5 sm:text-[18px]", className);
+  const cls = cn("flex min-h-[56px] w-full items-center gap-3 px-4 text-left text-[17px] sm:min-h-[64px] sm:gap-4 sm:px-5 sm:text-[18px] short:min-h-[50px] short:sm:min-h-[54px]", className);
   return onClick
     ? <button type="button" onClick={onClick} className={cn(cls, "transition hover:bg-white/40")}>{content}</button>
     : <div className={cls}>{content}</div>;

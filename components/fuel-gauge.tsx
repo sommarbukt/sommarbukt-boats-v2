@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export default function FuelGauge({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const idx = FUEL_LEVELS.indexOf(value);
   return (
-    <div className="glass flex items-center gap-3 px-4 py-4 sm:gap-5 sm:px-5">
+    <div className="glass flex items-center gap-3 px-4 py-4 sm:gap-5 sm:px-5 short:py-3">
       <span className="w-11 shrink-0 text-[16px] font-semibold sm:w-14 sm:text-[18px]">Tank</span>
       <div role="radiogroup" aria-label="Tankstand" className="grid flex-1 grid-cols-5 gap-1.5">
         {FUEL_LEVELS.map((l, i) => (

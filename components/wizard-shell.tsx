@@ -17,7 +17,7 @@ export default function WizardShell({ step, total, title, sub, onClose, onBack, 
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
+      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7 short:pt-4">
         <IconButton label="Abbrechen" onClick={onClose}><X className="h-5 w-5" /></IconButton>
         {total > 0 && (
           <div className="flex w-32 gap-1.5 sm:w-48" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} aria-label={`Schritt ${step + 1} von ${total}`}>
@@ -27,13 +27,13 @@ export default function WizardShell({ step, total, title, sub, onClose, onBack, 
           </div>
         )}
       </div>
-      <h1 className="px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] font-extrabold leading-tight tracking-[-0.035em] [text-wrap:balance]">{title}</h1>
-      {sub && <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">{sub}</p>}
+      <h1 className="px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] short:pt-2 short:text-[28px] short:sm:text-[32px] font-extrabold leading-tight tracking-[-0.035em] [text-wrap:balance]">{title}</h1>
+      {sub && <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px] short:pb-3 short:sm:text-[16px]">{sub}</p>}
       {banner && <div className="px-5 pb-3 sm:px-8 sm:pb-4">{banner}</div>}
-      <div key={step} className="step-enter flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 sm:gap-5 sm:px-8 sm:pb-5 [&>*]:shrink-0">{children}</div>
+      <div key={step} className="step-enter flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-4 sm:gap-5 sm:px-8 sm:pb-5 short:gap-3 short:pb-3 [&>*]:shrink-0">{children}</div>
       {primary && (
-        <div className="flex gap-3 px-5 pb-5 pt-1 sm:px-8 sm:pb-8">
-          {onBack && <IconButton label="Zurück" onClick={onBack} className="h-16 w-16 rounded-[20px] text-ink"><ArrowLeft className="h-6 w-6" /></IconButton>}
+        <div className="flex gap-3 px-5 pb-5 pt-1 sm:px-8 sm:pb-8 short:pb-4">
+          {onBack && <Button size="lg" variant="glass" aria-label="Zurück" title="Zurück" onClick={onBack} className="w-16 shrink-0 px-0"><ArrowLeft className="h-6 w-6" /></Button>}
           <Button size="lg" className="flex-1" onClick={primary.onClick} disabled={primary.disabled}>{primary.label}</Button>
         </div>
       )}
