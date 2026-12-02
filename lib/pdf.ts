@@ -369,7 +369,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
     ["Übergabe", formatDate(rental.checkoutDate)],
     ["Rückgabe", formatDate(rental.returnDate)],
     ["Tankstand", rental.checkoutFuel],
-    ["Bootsmiete", amount(rental.rentalFee)],
+    ...(rental.rentalFee ? [["Bootsmiete", amount(rental.rentalFee)] as [string, string]] : []),
     ["Kaution", `${amount(rental.depositAmount)} · ${rental.depositReceived ? "erhalten" : "nicht erhalten"}`],
   ]]);
 
@@ -431,7 +431,7 @@ export async function generateReturnPDF(rental: Rental): Promise<jsPDF> {
     ["Übergabe", formatDate(rental.checkoutDate)],
     ["Rückgabe geplant", formatDate(rental.returnDate)],
     ["Zurückgegeben", formatDate(rental.actualReturn)],
-    ["Bootsmiete", amount(rental.rentalFee)],
+    ...(rental.rentalFee ? [["Bootsmiete", amount(rental.rentalFee)] as [string, string]] : []),
   ]], ["Zustand", [
     ["Tank bei Übergabe", rental.checkoutFuel || "-"],
     ["Tank bei Rückgabe", rental.checkinFuel || "-"],

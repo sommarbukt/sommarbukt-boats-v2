@@ -2,8 +2,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Rental, Damage, RENTAL_TERMS, SAFETY_ITEMS, BOAT_RATES, DEPOSIT_OPTIONS, MAX_PASSENGERS, LICENCE_FROM_YEAR,
-  newRental, rateValue,
+  Rental, Damage, RENTAL_TERMS, SAFETY_ITEMS, DEPOSIT_OPTIONS, MAX_PASSENGERS, LICENCE_FROM_YEAR,
+  newRental,
 } from "@/lib/types";
 import { saveRental, getRentals, getBoatDamages, getBoats } from "@/lib/storage";
 import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
@@ -107,7 +107,7 @@ export default function RentalWizard() {
       case 0: return !!(rental.guestName.trim() && rental.guestPhone.trim() && isValidEmail(rental.guestEmail)
         && rental.idPhotoPath && rental.idPhotoBackPath && isValidBirthYear(rental.birthYear)
         && (!licenceNeeded || rental.licencePhotoPath));
-      case 1: return !!(rental.boatId && rental.rentalFee && rental.returnDate && rental.returnDate > rental.checkoutDate);
+      case 1: return !!(rental.boatId && rental.returnDate && rental.returnDate > rental.checkoutDate);
       case 2: return !!rental.checkoutFuel;
       case 3: return !!(rental.depositAmount && rental.depositReceived && signatureDataUrl);
       default: return true;
@@ -204,7 +204,7 @@ export default function RentalWizard() {
     rental.boatName || "Neue Übergabe",
     [rental.boatName, rental.guestName].filter(Boolean).join(" · "),
     "Tippe aufs Boot, wo ein Schaden ist.",
-    rental.rentalFee ? `${rental.rentalFee} · bis ${formatDate(rental.returnDate)}` : "",
+    rental.returnDate ? `${rental.boatName} · bis ${formatDate(rental.returnDate)}` : rental.boatName,
   ];
 
   return (
@@ -330,13 +330,6 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
       {boats.length > 0 && pickable.length === 0 && (
         <p className="glass px-5 py-4 text-[17px] text-warn">Alle Boote sind unterwegs. Erst eine Rückgabe abschließen.</p>
       )}
-
-      <Segmented
-        label="Mietdauer"
-        value={rental.rentalFee}
-        onChange={v => update({ rentalFee: v })}
-        options={BOAT_RATES.map(r => ({ value: rateValue(r), label: r.label, sub: r.fee }))}
-      />
 
       <List>
         <Row label="Übergabe" htmlFor="r-out">

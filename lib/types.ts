@@ -172,13 +172,6 @@ export const SAFETY_ITEMS = [
 /** Empty to full, the way a fuel gauge reads. */
 export const FUEL_LEVELS = ["Leer", "1/4", "Halb", "3/4", "Voll"];
 
-/** The boat is only rented for these two durations. */
-export const BOAT_RATES = [
-  { days: 3, label: "3 Tage", fee: "8.000 NOK" },
-  { days: 7, label: "7 Tage", fee: "15.000 NOK" },
-];
-export const rateValue = (r: (typeof BOAT_RATES)[number]) => `${r.label} · ${r.fee}`;
-
 export const DEPOSIT_OPTIONS = ["5000 NOK", "10000 NOK"];
 export const DEDUCTION_REASONS = ["Tanken", "Schaden", "Reinigung", "Sonstiges"];
 export const MAX_PASSENGERS = 6;

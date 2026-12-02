@@ -127,7 +127,7 @@ export default function RentalDetail() {
           ["Übergabe", formatDate(rental.checkoutDate)],
           ["Rückgabe", formatDate(rental.returnDate)],
           ...(rental.actualReturn ? [["Zurück", formatDate(rental.actualReturn)] as [string, string]] : []),
-          ["Bootsmiete", rental.rentalFee || "-"],
+          ...(rental.rentalFee ? [["Bootsmiete", rental.rentalFee] as [string, string]] : []),
         ]} />
         <Group title="Kaution" rows={[
           ["Kaution", `${formatNok(deposit)}${rental.depositReceived ? "" : " (nicht erhalten)"}`],

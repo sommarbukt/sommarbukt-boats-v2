@@ -24,7 +24,7 @@ The only record of who had which boat, in what condition, under which signed ter
 ## Operating Context
 
 - Two identical boats: Kaasbøll 660 Fisher, 150 hp, at the jetty below the houses. Three houses, so a third house can go without a boat.
-- Boat rental exists only as **3 days = 8,000 NOK** or **7 days = 15,000 NOK**. No other durations. Same price for every house.
+- Boat rental exists only as **3 days = 8,000 NOK** or **7 days = 15,000 NOK** (booked in Lodgify). The app does not record the fee or duration; only handover and return times (decided 2026-12-02).
 - Handover on arrival day from 15:00; return on departure day by 10:00. The boat is handed over full and must come back full.
 - Up to **6 people** on board (6 life jackets).
 - Deposit: reserved, guideline value 5,000 NOK; released after the stay unless damage is deducted. Optional payment via Stripe link/QR.
