@@ -364,7 +364,8 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
         </div>
       </List>
 
-      <div className="grid min-h-[330px] flex-1 auto-rows-fr grid-cols-2 gap-3 sm:min-h-[300px] sm:gap-4 short:min-h-[200px] landscape:min-h-[180px] landscape:grid-cols-3">
+      {/* Grows into free space but is never shorter than its tiles (flex-auto, no fixed height). */}
+      <div className="grid flex-auto auto-rows-fr grid-cols-2 gap-3 sm:gap-4 short:gap-2.5">
         {SAFETY_ITEMS.map((item, i) => {
           const on = !!rental.safetyChecklist[item];
           const Icon = SAFETY_ICONS[i] ?? Check;
@@ -376,17 +377,19 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
               aria-checked={on}
               onClick={() => toggle(item)}
               className={cn(
+                // Short, wide screens: a flat row (icon · label · check) so the six tiles never squash their text.
                 "flex flex-col justify-between gap-2 rounded-3xl p-4 text-left text-[16px] font-semibold leading-snug transition active:scale-[0.98] sm:p-5 sm:text-[19px]",
+                "short:sm:flex-row short:sm:items-center short:sm:justify-start short:sm:gap-3 short:sm:rounded-2xl short:sm:px-4 short:sm:py-3 short:sm:text-[17px]",
                 on ? "bg-navy text-white shadow-lift" : "glass text-ink"
               )}
             >
-              <span className="flex items-start justify-between">
-                <Icon className={cn("h-8 w-8 sm:h-9 sm:w-9", !on && "text-fjord")} strokeWidth={1.8} />
-                <span className={cn("grid h-8 w-8 place-items-center rounded-full transition", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
+              <span className="flex items-start justify-between short:sm:contents">
+                <Icon className={cn("h-8 w-8 shrink-0 sm:h-9 sm:w-9 short:sm:h-7 short:sm:w-7", !on && "text-fjord")} strokeWidth={1.8} />
+                <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full transition short:sm:order-last short:sm:h-7 short:sm:w-7", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
                   {on && <Check className="h-5 w-5" strokeWidth={3} />}
                 </span>
               </span>
-              {item.replace(" (6 an Bord)", "")}
+              <span className="short:sm:min-w-0 short:sm:flex-1">{item.replace(" (6 an Bord)", "")}</span>
             </button>
           );
         })}
