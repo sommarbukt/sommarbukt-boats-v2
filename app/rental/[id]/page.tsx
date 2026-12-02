@@ -117,7 +117,7 @@ export default function RentalDetail() {
       </p>
 
       <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto px-5 pb-4 sm:grid-cols-2 sm:gap-4 sm:px-8 sm:pb-5">
-        <Group title="Gast" rows={[
+        <Group title="Mieter" rows={[
           ["Telefon", rental.guestPhone],
           ["E-Mail", rental.guestEmail],
           ["Personen", String(rental.passengerCount)],
@@ -133,7 +133,7 @@ export default function RentalDetail() {
           ["Kaution", `${formatNok(deposit)}${rental.depositReceived ? "" : " (nicht erhalten)"}`],
           ...(completed ? [
             ["Abzug", deduction ? `${formatNok(deduction)}${rental.depositDeductionReason ? ` · ${rental.depositDeductionReason}` : ""}` : "keiner"],
-            ["Zurück an Gast", formatNok(Math.max(deposit - deduction, 0))],
+            ["Zurück an Mieter", formatNok(Math.max(deposit - deduction, 0))],
           ] as [string, string][] : []),
         ]} />
         <Group title="Zustand" rows={[
@@ -169,7 +169,7 @@ export default function RentalDetail() {
           <Button size="lg" className="w-full flex-1 sm:w-auto" onClick={() => router.push(`/rental/${rental.id}/return`)}>Rückgabe starten</Button>
         ) : rental.guestEmail ? (
           <Button size="lg" className="w-full flex-1 sm:w-auto" onClick={sendPDF} disabled={!!busy || sentType === docType}>
-            {sentType === docType ? <><Check className="h-5 w-5" /> Gesendet</> : busy === "send" ? "Sendet…" : <><Send className="h-5 w-5" /> An Gast senden</>}
+            {sentType === docType ? <><Check className="h-5 w-5" /> Gesendet</> : busy === "send" ? "Sendet…" : <><Send className="h-5 w-5" /> An Mieter senden</>}
           </Button>
         ) : null}
       </div>
@@ -179,7 +179,7 @@ export default function RentalDetail() {
           <div className="glass divide-y divide-ink/[.07] overflow-hidden">
             {rental.status === "active" && rental.guestEmail && (
               <button type="button" onClick={() => { setMenu(false); sendPDF(); }} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium hover:bg-white/40">
-                <Send className="h-5 w-5 text-ink-2" /> Übergabe-PDF an Gast senden
+                <Send className="h-5 w-5 text-ink-2" /> Übergabe-PDF an Mieter senden
               </button>
             )}
             <button type="button" onClick={handleDelete} className="flex min-h-[64px] w-full items-center gap-4 px-5 text-left text-[18px] font-medium text-danger hover:bg-white/40">

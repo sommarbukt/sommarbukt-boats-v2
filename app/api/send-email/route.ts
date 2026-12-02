@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const attachment = typeof pdfBase64 === "string" ? pdfBase64 : "";
 
     if (!isValidEmail(recipient) || /[,;\r\n]/.test(recipient)) {
-      return NextResponse.json({ error: "Die E-Mail-Adresse des Gastes ist ungültig." }, { status: 400 });
+      return NextResponse.json({ error: "Die E-Mail-Adresse des Mieters ist ungültig." }, { status: 400 });
     }
 
     if (!mailSubject.startsWith("Sommarbukt") || mailSubject.length > 200 || /[\r\n]/.test(mailSubject)) {

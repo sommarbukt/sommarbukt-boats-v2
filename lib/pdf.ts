@@ -364,7 +364,7 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   if (rental.nationality) guest.push(["Nationalität", rental.nationality]);
   if (rental.idNumber) guest.push(["Ausweisnummer", rental.idNumber]);
 
-  y = panelPair(doc, y, ["Gast", guest], ["Miete", [
+  y = panelPair(doc, y, ["Mieter", guest], ["Miete", [
     ["Boot", rental.boatName],
     ["Übergabe", formatDate(rental.checkoutDate)],
     ["Rückgabe", formatDate(rental.returnDate)],
@@ -391,8 +391,8 @@ export async function generateRentalPDF(rental: Rental, terms?: string): Promise
   // Only claim a safety briefing took place if the checklist actually backs it up.
   const unchecked = Object.entries(rental.safetyChecklist).filter(([, c]) => !c).map(([i]) => i);
   const confirmation = unchecked.length === 0
-    ? "Der Gast bestätigt die Mietbedingungen, den Haftungsausschluss und die Sicherheitseinweisung."
-    : "Der Gast bestätigt die Mietbedingungen und den Haftungsausschluss.";
+    ? "Der Mieter bestätigt die Mietbedingungen, den Haftungsausschluss und die Sicherheitseinweisung."
+    : "Der Mieter bestätigt die Mietbedingungen und den Haftungsausschluss.";
   const note = unchecked.length ? `Bei der Übergabe nicht bestätigt: ${unchecked.join(", ")}.` : "";
 
   // The signature follows the terms directly: in the column where they end when it fits, else full width.
@@ -464,7 +464,7 @@ export async function generateReturnPDF(rental: Rental): Promise<jsPDF> {
   doc.line(M + 6, ky, PAGE_W - M - 6, ky);
   ky += 9;
   font(doc, 11, "bold");
-  doc.text(legacyOpen ? "Noch nicht zurückgezahlt" : "Zurück an Gast", M + 6, ky);
+  doc.text(legacyOpen ? "Noch nicht zurückgezahlt" : "Zurück an Mieter", M + 6, ky);
   font(doc, 17, "bold");
   doc.text(formatNok(Math.max(deposit - deduction, 0)), PAGE_W - M - 6, ky + 0.5, { align: "right" });
   y += h + 6;

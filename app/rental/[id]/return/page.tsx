@@ -243,7 +243,7 @@ export default function ReturnWizard() {
               {deducting && <div className="flex justify-between gap-3 py-1.5 text-[17px] text-ink-2 sm:text-[19px]"><span>Abzug{reason ? ` · ${reason}` : ""}</span><span>- {formatNok(deduction)}</span></div>}
               <div className="my-4 border-t border-ink/[.12]" />
               <div className="flex items-baseline justify-between">
-                <span className="text-[17px] font-semibold sm:text-[20px]">Zurück an Gast</span>
+                <span className="text-[17px] font-semibold sm:text-[20px]">Zurück an Mieter</span>
                 <span className={cn("text-[38px] font-extrabold tracking-[-0.03em] sm:text-[48px]", deduction > deposit && "text-danger")}>
                   {Math.max(deposit - deduction, 0).toLocaleString("de-DE")} <span className="text-[22px]">NOK</span>
                 </span>

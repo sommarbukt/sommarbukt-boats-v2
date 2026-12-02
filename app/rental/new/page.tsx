@@ -22,7 +22,7 @@ import FuelGauge from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
 import { Check, ChevronRight, LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound, Minus, Plus, type LucideIcon } from "lucide-react";
 
-const STEPS = ["Gast", "Sicherheit", "Zustand", "Vertrag"];
+const STEPS = ["Mieter", "Sicherheit", "Zustand", "Vertrag"];
 const DRAFT_KEY = "rental-draft";
 const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SAFETY_ICONS: LucideIcon[] = [LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound];
@@ -260,7 +260,7 @@ function StepGuest({ rental, update, licenceNeeded }: { rental: Rental; update: 
 
       <List>
         <Row label="Name" htmlFor="g-name">
-          <input id="g-name" className="row-input" value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="wie im Ausweis" autoComplete="off" />
+          <input id="g-name" className="row-input" value={rental.guestName} onChange={e => update({ guestName: e.target.value })} placeholder="Vor- und Nachname" autoComplete="off" />
         </Row>
         <Row label="Telefon" htmlFor="g-phone">
           <input id="g-phone" type="tel" className="row-input" value={rental.guestPhone} onChange={e => update({ guestPhone: e.target.value })} placeholder="+49 …" />
