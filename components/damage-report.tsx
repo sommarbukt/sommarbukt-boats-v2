@@ -1,10 +1,9 @@
 "use client";
-import { useState, useCallback } from "react";
+import { useState, useCallback, type ReactNode } from "react";
 import { Camera, X, Trash2, ChevronRight } from "lucide-react";
 import { readAndCompressImage } from "@/lib/image";
 import { Damage } from "@/lib/types";
 import Button from "@/components/ui/button";
-import Segmented from "@/components/ui/segmented";
 import Sheet from "@/components/ui/sheet";
 import StoredImg from "@/components/stored-img";
 import { uploadDataUrl } from "@/lib/upload";
@@ -39,11 +38,13 @@ interface Props {
   damages: Damage[];
   onChange: (damages: Damage[]) => void;
   onRepaired?: (id: string) => void;
+  /** Shown beside the damage list, e.g. the fuel dial. */
+  aside?: ReactNode;
 }
 
 const shortDate = (ts: number) => new Date(ts).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 
-export default function DamageReport({ existingDamages, boatId, damages, onChange, onRepaired }: Props) {
+export default function DamageReport({ existingDamages, boatId, damages, onChange, onRepaired, aside }: Props) {
   const [view, setView] = useState<Damage["view"]>("stb");
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
@@ -97,28 +98,46 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
   const rows = [...existingHere.map(d => ({ d, known: true })), ...newHere.map(d => ({ d, known: false }))];
 
   return (
-    <div className="flex flex-auto flex-col gap-4 [&>*]:shrink-0">
-      <Segmented
-        label="Bootsansicht"
-        compact
-        value={view}
-        onChange={v => setView(v as Damage["view"])}
-        options={VIEWS.map(v => {
-          const n = countFor(v.key);
-          return { value: v.key, label: <>{v.label}{n > 0 && <span className="ml-1.5 rounded-full bg-warn-soft px-1.5 text-[13px] text-warn">{n}</span>}</> };
-        })}
-      />
-
-      <div className="flex min-h-[200px] flex-auto items-center justify-center rounded-3xl bg-white p-5 shadow-glass short:min-h-[140px] short:p-3">
-        <div className="relative max-h-full cursor-crosshair select-none" onClick={handleImageTap}>
-          {/* Box must equal the drawn image: marker positions are stored as % of it. */}
-          <img src={current.src} alt={`Boot, Ansicht ${current.label}`} className="pointer-events-none block h-auto max-h-[42dvh] w-auto max-w-full short:max-h-[30dvh]" draggable={false} />
-          {existingHere.map(d => marker(d, true))}
-          {newHere.map(d => marker(d, false))}
+    <div className="flex flex-auto flex-col gap-4 lg:grid lg:grid-cols-[3fr_2fr] lg:gap-6 [&>*]:shrink-0">
+      <div className="flex flex-auto flex-col gap-3 [&>*]:shrink-0">
+        {/* The stage: the chosen view, large. */}
+        <div className="relative flex min-h-[200px] flex-auto items-center justify-center rounded-3xl bg-white p-5 pt-10 shadow-glass short:min-h-[140px]">
+          <span className="absolute left-5 top-4 text-[13px] font-bold uppercase tracking-wide text-ink-2">{current.label.replace("­", "")}</span>
+          {rows.length > 0 && <span className="absolute right-5 top-4 text-[13px] text-ink-3">{rows.length} {rows.length === 1 ? "Schaden" : "Schäden"}</span>}
+          <div className="relative max-h-full cursor-crosshair select-none" onClick={handleImageTap}>
+            {/* Box must equal the drawn image: marker positions are stored as % of it. */}
+            <img src={current.src} alt={`Boot, Ansicht ${current.label}`} className="pointer-events-none block h-auto max-h-[38dvh] w-auto max-w-full short:max-h-[30dvh]" draggable={false} />
+            {existingHere.map(d => marker(d, true))}
+            {newHere.map(d => marker(d, false))}
+          </div>
+        </div>
+        {/* The five views as picture tiles, with a damage count. */}
+        <div role="radiogroup" aria-label="Bootsansicht" className="grid grid-cols-5 gap-2">
+          {VIEWS.map(v => {
+            const n = countFor(v.key);
+            const on = v.key === view;
+            return (
+              <button
+                key={v.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setView(v.key)}
+                className={cn("relative flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-1 pb-1.5 pt-2 transition",
+                  on ? "border-white bg-white shadow-[0_0_0_3px_#1B2A4A]" : "border-white/85 bg-white/60 hover:bg-white/80")}
+              >
+                <img src={v.src} alt="" className="h-9 max-w-full object-contain sm:h-11" />
+                <span className={cn("max-w-full text-center text-[12px] font-semibold leading-tight sm:text-[13px]", on ? "text-ink" : "text-ink-2")}>{v.label}</span>
+                {n > 0 && <span data-badge className="absolute -right-1 -top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-warn px-1.5 text-[12px] font-bold text-white">{n}</span>}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="glass divide-y divide-ink/[.07] overflow-hidden">
+      <div className="grid gap-4 sm:grid-cols-[1fr_minmax(0,280px)] lg:flex lg:flex-col [&>*]:shrink-0">
+      {aside && <div className="sm:order-last lg:order-first">{aside}</div>}
+      <div className="glass self-start divide-y divide-ink/[.07] overflow-hidden">
         {rows.length === 0 && <p className="px-5 py-5 text-[17px] text-ink-3">Keine Schäden auf dieser Seite</p>}
         {rows.map(({ d, known }) => (
           <button key={d.id} type="button" onClick={() => openDamage(d)} className="flex min-h-[60px] w-full items-center gap-4 px-5 text-left text-[18px] transition hover:bg-white/40">
@@ -128,6 +147,7 @@ export default function DamageReport({ existingDamages, boatId, damages, onChang
             <ChevronRight className="h-5 w-5 text-ink-3" />
           </button>
         ))}
+      </div>
       </div>
 
       {sheet && (

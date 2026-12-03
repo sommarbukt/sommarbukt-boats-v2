@@ -30,6 +30,9 @@ const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const RETURN_BY = "10:00";
 const PHOTO_H = "h-32 sm:h-48 short:h-28 short:sm:h-32";
 const HANDOVER_FROM = "15:00";
+/** Tile text with soft hyphens at the word joints, so narrow tiles break "Rettungs-westen", never mid-syllable. */
+const tileLabel = (item: string) =>
+  item.replace(" (6 an Bord)", "").replace("Rettungswesten", "Rettungs­westen").replace("Wetterhinweis", "Wetter­hinweis");
 const SAFETY_ICONS: LucideIcon[] = [LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound];
 
 type BoatOption = { id: string; name: string; available: boolean };
@@ -224,25 +227,22 @@ export default function RentalWizard() {
         ? { label: "Weiter", onClick: () => setStep(s => s + 1), disabled: !canNext() }
         : { label: saving ? "Speichern…" : <>Miete abschließen <Check className="h-5 w-5" /></>, onClick: complete, disabled: !canNext() || saving }}
       banner={restored && (
-        <div className="glass flex items-center justify-between gap-3 px-5 py-3 text-[16px]">
-          <span>Angefangene Übergabe wiederhergestellt.</span>
-          <button type="button" onClick={startOver} className="font-semibold text-fjord">Neu beginnen</button>
-        </div>
+        <button type="button" onClick={startOver} className="truncate rounded-full border border-white/85 bg-white/70 px-3.5 py-2 text-[14px] font-semibold text-fjord">
+          <span className="hidden text-ink-2 sm:inline">Entwurf wiederhergestellt · </span>Neu beginnen
+        </button>
       )}
     >
       {step === 0 && <StepGuest rental={rental} update={update} licenceNeeded={licenceNeeded} />}
       {step === 1 && <StepSafety rental={rental} update={update} boats={boats} />}
       {step === 2 && (
-        <>
-          <DamageReport
-            existingDamages={boatDamages}
-            boatId={rental.boatId}
-            damages={rental.checkoutDamages}
-            onChange={damages => update({ checkoutDamages: damages })}
-            onRepaired={refreshBoatDamages}
-          />
-          <FuelGauge value={rental.checkoutFuel} onChange={v => update({ checkoutFuel: v })} />
-        </>
+        <DamageReport
+          existingDamages={boatDamages}
+          boatId={rental.boatId}
+          damages={rental.checkoutDamages}
+          onChange={damages => update({ checkoutDamages: damages })}
+          onRepaired={refreshBoatDamages}
+          aside={<FuelGauge value={rental.checkoutFuel} onChange={v => update({ checkoutFuel: v })} />}
+        />
       )}
       {step === 3 && <StepContract rental={rental} update={update} signatureDataUrl={signatureDataUrl} setSignatureDataUrl={setSignatureDataUrl} />}
     </WizardShell>
@@ -329,8 +329,10 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
   };
 
   return (
-    <>
-      {(!rental.boatId || pickable.length > 1) && pickable.length > 0 && (
+    <div className="flex flex-auto flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-2 lg:gap-6">
+      <div className="flex flex-col gap-4 sm:gap-5 lg:self-start">
+      {/* The boat is normally chosen on the overview; only ask when it wasn't. */}
+      {!rental.boatId && pickable.length > 0 && (
         <Segmented
           label="Boot"
           value={rental.boatId}
@@ -351,7 +353,7 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
         </Row>
         {editOut && (
           <div className="!border-t-0 px-4 pb-4 sm:px-5">
-            <DayStrip label="Tag der Übergabe" value={outDay} from={addDays(today, -7)} count={15} onChange={setOut} />
+            <DayStrip label="Tag der Übergabe" value={outDay} from={addDays(today, -6)} count={7} onChange={setOut} />
           </div>
         )}
         <Row label="Rückgabe">
@@ -360,12 +362,14 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
           </span>
         </Row>
         <div className="!border-t-0 px-4 pb-4 sm:px-5">
-          <DayStrip label="Tag der Rückgabe" value={backDay} from={addDays(outDay, 1)} count={14} onChange={day => update({ returnDate: `${day}T${RETURN_BY}` })} />
+          {/* A boat is out for at most 7 days: one row is enough. */}
+          <DayStrip label="Tag der Rückgabe" value={backDay} from={addDays(outDay, 1)} count={7} onChange={day => update({ returnDate: `${day}T${RETURN_BY}` })} />
         </div>
       </List>
+      </div>
 
-      {/* Grows into free space but is never shorter than its tiles (flex-auto, no fixed height). */}
-      <div className="grid flex-auto auto-rows-fr grid-cols-2 gap-3 sm:gap-4 short:gap-2.5">
+      {/* Grows into free space but is never shorter than its tiles; layout comes from .tile (container query). */}
+      <div className="tile-grid grid flex-auto auto-rows-fr grid-cols-2 gap-3 sm:gap-4">
         {SAFETY_ITEMS.map((item, i) => {
           const on = !!rental.safetyChecklist[item];
           const Icon = SAFETY_ICONS[i] ?? Check;
@@ -376,25 +380,20 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
               role="checkbox"
               aria-checked={on}
               onClick={() => toggle(item)}
-              className={cn(
-                // Short, wide screens: a flat row (icon · label · check) so the six tiles never squash their text.
-                "flex flex-col justify-between gap-2 rounded-3xl p-4 text-left text-[16px] font-semibold leading-snug transition active:scale-[0.98] sm:p-5 sm:text-[19px]",
-                "short:sm:flex-row short:sm:items-center short:sm:justify-start short:sm:gap-3 short:sm:rounded-2xl short:sm:px-4 short:sm:py-3 short:sm:text-[17px]",
-                on ? "bg-navy text-white shadow-lift" : "glass text-ink"
-              )}
+              className={cn("tile rounded-3xl text-left font-semibold leading-snug transition active:scale-[0.98]", on ? "bg-navy text-white shadow-lift" : "glass text-ink")}
             >
-              <span className="flex items-start justify-between short:sm:contents">
-                <Icon className={cn("h-8 w-8 shrink-0 sm:h-9 sm:w-9 short:sm:h-7 short:sm:w-7", !on && "text-fjord")} strokeWidth={1.8} />
-                <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full transition short:sm:order-last short:sm:h-7 short:sm:w-7", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
+              <span className="tile-head">
+                <Icon className={cn("tile-icon h-8 w-8 shrink-0", !on && "text-fjord")} strokeWidth={1.8} />
+                <span className={cn("tile-check grid h-8 w-8 shrink-0 place-items-center rounded-full transition", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
                   {on && <Check className="h-5 w-5" strokeWidth={3} />}
                 </span>
               </span>
-              <span className="short:sm:min-w-0 short:sm:flex-1">{item.replace(" (6 an Bord)", "")}</span>
+              <span className="tile-label">{tileLabel(item)}</span>
             </button>
           );
         })}
       </div>
-    </>
+    </div>
   );
 }
 

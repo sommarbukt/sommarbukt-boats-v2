@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, type ReactNode } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { getRental, saveRental, getBoatDamages } from "@/lib/storage";
 import { Rental, Damage, DEDUCTION_REASONS } from "@/lib/types";
@@ -9,7 +9,7 @@ import WizardShell from "@/components/wizard-shell";
 import DamageReport from "@/components/damage-report";
 import FuelGauge from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
-import Segmented from "@/components/ui/segmented";
+import Segmented, { type SegOption } from "@/components/ui/segmented";
 import { List, Row } from "@/components/ui/list";
 import { Check } from "lucide-react";
 
@@ -28,6 +28,8 @@ export default function ReturnWizard() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fuelAnswer, setFuelAnswer] = useState("");
+  const [damageAnswer, setDamageAnswer] = useState("");
   const draftKey = `return-draft-${params.id}`;
 
   useEffect(() => {
@@ -80,8 +82,13 @@ export default function ReturnWizard() {
   const deducting = !!rental.depositDeduction || (!!rental.depositDeductionReason && !rental.depositReturned);
   const settled = rental.depositReturned || deducting;
 
+  const newDamages = rental.checkinDamages ?? [];
+  // "no" is a deliberate answer, "" means not answered yet; recorded damages imply "yes".
+  const hasDamages = newDamages.length ? "yes" : damageAnswer;
+  const fullTank = fuelAnswer || (rental.checkinFuel === "Voll" ? "yes" : rental.checkinFuel ? "no" : "");
+
   const canNext = (): boolean => {
-    if (step === 0) return !!rental.checkinFuel;
+    if (step === 0) return !!rental.checkinFuel && (hasDamages === "no" || newDamages.length > 0);
     if (!settled) return false;
     if (!deducting) return true;
     return deduction > 0 && deduction <= deposit && !!rental.depositDeductionReason.split(NOTE_SEP)[0];
@@ -170,7 +177,10 @@ export default function ReturnWizard() {
       step={step}
       total={2}
       title={step === 0 ? "Zustand" : "Kaution"}
-      sub={step === 0 ? `${rental.boatName} · ${rental.guestName}` : `${rental.guestName} · ${rental.boatName}`}
+      sub={step === 0
+        ? `${rental.boatName} · ${rental.guestName}`
+        : [rental.guestName, rental.boatName, rental.checkinFuel && `Tank ${rental.checkinFuel === "Voll" ? "voll" : `${rental.checkinFuel} (nicht voll)`}`,
+          (rental.checkinDamages ?? []).length ? `${(rental.checkinDamages ?? []).length} neue Schäden` : "keine neuen Schäden"].filter(Boolean).join(" · ")}
       onClose={() => router.push(`/rental/${rental.id}`)}
       onBack={step > 0 ? () => setStep(0) : undefined}
       primary={step === 0
@@ -179,19 +189,42 @@ export default function ReturnWizard() {
     >
       {step === 0 && (
         <>
-          <DamageReport
-            existingDamages={boatDamages}
-            boatId={rental.boatId}
-            damages={rental.checkinDamages ?? []}
-            onChange={damages => update({ checkinDamages: damages })}
-            onRepaired={refreshBoatDamages}
+          <Question
+            label="Voll getankt?"
+            value={fullTank}
+            options={[{ value: "yes", label: "Ja" }, { value: "no", label: "Nein" }]}
+            onChange={v => { setFuelAnswer(v); update({ checkinFuel: v === "yes" ? "Voll" : "" }); }}
+          >
+            {fullTank === "no" && <FuelGauge bare value={rental.checkinFuel} onChange={v => update({ checkinFuel: v })} />}
+          </Question>
+
+          <Question
+            label="Neue Schäden?"
+            value={hasDamages}
+            options={[{ value: "no", label: "Nein" }, { value: "yes", label: "Ja" }]}
+            onChange={v => {
+              if (v === "no" && newDamages.length) {
+                if (!confirm("Die eingetragenen Schäden verwerfen?")) return;
+                update({ checkinDamages: [] });
+              }
+              setDamageAnswer(v);
+            }}
           />
-          <FuelGauge value={rental.checkinFuel} onChange={v => update({ checkinFuel: v })} />
+          {hasDamages === "yes" && (
+            <DamageReport
+              existingDamages={boatDamages}
+              boatId={rental.boatId}
+              damages={newDamages}
+              onChange={damages => update({ checkinDamages: damages })}
+              onRepaired={refreshBoatDamages}
+            />
+          )}
         </>
       )}
 
       {step === 1 && (
-        <>
+        <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+          <div className="flex flex-col gap-4 sm:gap-5">
           <Segmented
             label="Abrechnung"
             value={!settled ? "" : deducting ? "deduct" : "full"}
@@ -215,27 +248,15 @@ export default function ReturnWizard() {
                 />
                 <span className="font-semibold text-ink-2">NOK</span>
               </Row>
-              <Row label="Grund" className="flex-wrap py-3 sm:flex-nowrap">
-                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-1" role="radiogroup" aria-label="Grund">
-                  {DEDUCTION_REASONS.map(r => (
-                    <button
-                      key={r}
-                      type="button"
-                      role="radio"
-                      aria-checked={reason === r}
-                      onClick={() => setReason(r, note)}
-                      className={cn("rounded-full px-4 py-2.5 text-[16px] font-semibold transition", reason === r ? "bg-navy text-white" : "bg-ink/[.06] text-ink hover:bg-ink/10")}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
+              <Row className="py-2">
+                <Segmented label="Grund" compact className="flex-1" value={reason} onChange={r => setReason(r, note)} options={DEDUCTION_REASONS.map(r => ({ value: r, label: r }))} />
               </Row>
               <Row label="Notiz" htmlFor="d-note">
                 <input id="d-note" className="row-input" value={note} onChange={e => setReason(reason, e.target.value)} placeholder="optional, steht im PDF" />
               </Row>
             </List>
           )}
+          </div>
 
           {settled && (
             <div className="glass px-5 py-5 sm:px-8 sm:py-7">
@@ -251,14 +272,22 @@ export default function ReturnWizard() {
               {deduction > deposit && <p className="mt-2 text-[16px] text-danger">Der Abzug ist höher als die Kaution.</p>}
             </div>
           )}
-
-          <List>
-            <Row label="Tankstand"><span className="flex-1 font-medium">{rental.checkinFuel || "-"}</span>{rental.checkinFuel && rental.checkinFuel !== "Voll" && <span className="text-[15px] font-semibold text-warn">nicht voll</span>}</Row>
-            <Row label="Neue Schäden"><span className="flex-1 font-medium">{(rental.checkinDamages ?? []).length || "Keine"}</span></Row>
-            <Row label="Übergeben"><span className="flex-1 font-medium">{formatDate(rental.checkoutDate)}</span></Row>
-          </List>
-        </>
+        </div>
       )}
     </WizardShell>
+  );
+}
+
+function Question({ label, value, options, onChange, children }: {
+  label: string; value: string; options: SegOption[]; onChange: (v: string) => void; children?: ReactNode;
+}) {
+  return (
+    <List>
+      <Row className="py-2 sm:py-2.5">
+        <span className="flex-1 text-[18px] font-bold tracking-tight sm:text-[21px]">{label}</span>
+        <Segmented label={label} className="w-[150px] sm:w-[240px]" value={value} onChange={onChange} options={options} />
+      </Row>
+      {children}
+    </List>
   );
 }

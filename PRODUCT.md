@@ -61,3 +61,4 @@ Brand guide (`../sommarbukt_brand_guide.md`) is the **basis, not a binding spec*
 3. **Never lose a handover.** Drafts survive tab kills and network drops; save before generating documents.
 4. **What the guest takes home is Sommarbukt.** PDFs and emails carry the premium standard of the houses.
 5. **Built for the jetty.** Large targets, high contrast, readable in daylight on a tablet.
+6. **The tablet never scrolls.** The Android tablet is the primary device (decided 2026-12-03): every screen fits without scrolling in portrait and landscape. Phones and small windows may scroll inside a screen, but nothing may be clipped or overlap. Exceptions: the on-screen keyboard while typing, and the full rental terms sheet.

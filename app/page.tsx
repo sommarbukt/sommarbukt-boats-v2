@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { getBoats, getRentals } from "@/lib/storage";
 import { Boat, Rental } from "@/lib/types";
 import { cn, dayOf, formatDay, formatNok, formatShortDate, getErrorMessage, parseNok } from "@/lib/utils";
-import Button, { IconButton } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
 import Sheet from "@/components/ui/sheet";
 import { ChevronRight, LogOut, MoreHorizontal, Search, Settings, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -51,9 +51,11 @@ export default function Dashboard() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
+      {/* Wide screens: logo · title · date · actions in one row. */}
+      <header className="lg:flex lg:items-center lg:gap-4 lg:px-8 lg:pb-5 lg:pt-6">
+      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7 lg:contents">
         <img src="/brand/logo-icon.svg" alt="Sommarbukt" className="h-12 w-12" />
-        <div className="flex gap-2.5">
+        <div className="flex gap-2.5 lg:order-2">
           <IconButton label="Suchen" onClick={() => setSearch(search === null ? "" : null)}>
             {search === null ? <Search className="h-5 w-5" /> : <X className="h-5 w-5" />}
           </IconButton>
@@ -61,30 +63,25 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <h1 className="px-5 pt-4 text-[34px] font-extrabold leading-tight tracking-[-0.035em] sm:px-8 sm:pt-6 sm:text-[44px]">Boote</h1>
-      <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">{today}</p>
+      <div className="lg:flex lg:flex-1 lg:items-baseline lg:gap-3">
+        <h1 className="px-5 pt-4 text-[34px] font-extrabold leading-tight tracking-[-0.035em] sm:px-8 sm:pt-6 sm:text-[44px] lg:p-0 lg:text-[34px]">Boote</h1>
+        <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px] lg:p-0 lg:text-[17px]">{today}</p>
+      </div>
+      </header>
 
       {/* Fits the tablet without scrolling; scrolls only where the screen is smaller than the content. */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 sm:gap-5 sm:px-8 sm:pb-8 [&>*]:shrink-0">
         {search === null && (
-          <>
-            {/* Phone: one quiet list, like iOS settings. */}
-            <div className="glass divide-y divide-ink/[.07] overflow-hidden sm:hidden">
-              {loading && <div className="h-[200px] animate-pulse" />}
-              {boats.map(b => (
-                <BoatRow key={b.id} boat={b} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
-              ))}
-            </div>
-            {/* Tablet: one tile per boat. */}
-            <div className={cn("hidden gap-4 sm:grid", boats.length >= 3 ? "grid-cols-3" : "grid-cols-2")}>
-              {loading && [0, 1].map(i => <div key={i} className="glass h-[340px] animate-pulse" />)}
-              {boats.map(b => (
-                <BoatTile key={b.id} boat={b} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
-              ))}
-            </div>
-          </>
+          /* One quiet list on every screen, like iOS settings. */
+          <div className="glass divide-y divide-ink/[.07] overflow-hidden">
+            {loading && <div className="h-[200px] animate-pulse sm:h-[252px]" />}
+            {boats.map(b => (
+              <BoatRow key={b.id} boat={b} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
+            ))}
+          </div>
         )}
 
+        <div className="flex min-h-[220px] flex-1 flex-col gap-4 sm:gap-5">
         {search === null ? (
           <h2 className="px-1 pt-2 text-[20px] font-bold tracking-tight sm:text-[22px]">Zuletzt zurück</h2>
         ) : (
@@ -106,6 +103,7 @@ export default function Dashboard() {
             <p className="px-6 py-6 text-[17px] text-ink-3">{search ? "Keine Treffer" : "Noch keine abgeschlossenen Mieten"}</p>
           )}
           {list.map(r => <RentalRow key={r.id} rental={r} onClick={() => router.push(`/rental/${r.id}`)} />)}
+        </div>
         </div>
       </div>
 
@@ -135,8 +133,8 @@ function BoatRow({ boat, rental }: { boat: Boat; rental?: Rental }) {
   const { overdue, time } = boatState(rental);
   const surname = rental?.guestName.trim().split(/\s+/).pop() ?? "";
   return (
-    <div className="flex min-h-[66px] items-center gap-3 px-4">
-      <span className={cn("h-2 w-2 shrink-0 rounded-full", !rental ? "bg-ok" : overdue ? "bg-warn" : "bg-fjord")} />
+    <div className="flex min-h-[66px] items-center gap-3 px-4 sm:min-h-[84px] sm:gap-4 sm:px-6">
+      <span className={cn("h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5", !rental ? "bg-ok" : overdue ? "bg-warn" : "bg-fjord")} />
       <button
         type="button"
         className="min-w-0 flex-1 text-left"
@@ -144,46 +142,20 @@ function BoatRow({ boat, rental }: { boat: Boat; rental?: Rental }) {
         disabled={!rental}
         aria-label={rental ? `${boat.name}: Miete von ${rental.guestName} öffnen` : undefined}
       >
-        <span className="block truncate text-[17px] font-bold">{boat.name}</span>
-        <span className={cn("block truncate text-[14px]", !rental ? "font-medium text-ok" : overdue ? "font-medium text-warn" : "text-ink-2")}>
+        <span className="block truncate text-[17px] font-bold sm:text-[21px] sm:tracking-tight">{boat.name}</span>
+        <span className={cn("block truncate text-[14px] sm:text-[16px]", !rental ? "font-medium text-ok" : overdue ? "font-medium text-warn" : "text-ink-2")}>
           {!rental ? "Frei · am Steg" : `${surname} · ${overdue ? "überfällig seit" : "bis"} ${time}`}
         </span>
       </button>
       {rental ? (
-        <button type="button" onClick={() => router.push(`/rental/${rental.id}/return`)} className="shrink-0 rounded-full bg-navy/[.08] px-3.5 py-2 text-[15px] font-semibold text-navy active:scale-95">
+        <button type="button" onClick={() => router.push(`/rental/${rental.id}/return`)} className="shrink-0 rounded-full bg-navy/[.08] px-3.5 py-2 text-[15px] font-semibold text-navy active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]">
           Rückgabe
         </button>
       ) : (
-        <button type="button" onClick={() => router.push(`/rental/new?boat=${boat.id}`)} className="shrink-0 rounded-full bg-fjord px-3.5 py-2 text-[15px] font-semibold text-white active:scale-95">
+        <button type="button" onClick={() => router.push(`/rental/new?boat=${boat.id}`)} className="shrink-0 rounded-full bg-fjord px-3.5 py-2 text-[15px] font-semibold text-white active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]">
           Übergabe
         </button>
       )}
-    </div>
-  );
-}
-
-function BoatTile({ boat, rental }: { boat: Boat; rental?: Rental }) {
-  const router = useRouter();
-  const { overdue, time } = boatState(rental);
-  const bigColor = cn(!rental && "text-ok", overdue && "text-warn");
-
-  return (
-    <div className="glass flex flex-col gap-4 p-5">
-      <button
-        type="button"
-        className="flex flex-col gap-4 text-left"
-        onClick={() => rental && router.push(`/rental/${rental.id}`)}
-        disabled={!rental}
-        aria-label={rental ? `${boat.name}: Miete von ${rental.guestName} öffnen` : undefined}
-      >
-        <span className="truncate text-[24px] font-extrabold tracking-tight">{boat.name}</span>
-        <img src="/boats/steuerbord.png" alt="" className="w-full rounded-2xl bg-white px-3 py-2" />
-        <span className="truncate text-[16px] text-ink-2">{rental ? `${rental.guestName} · ${overdue ? "überfällig seit" : "zurück"}` : "Am Steg"}</span>
-        <span className={cn("-mt-3 whitespace-nowrap text-[28px] font-extrabold tracking-[-0.03em]", bigColor)}>{rental ? time : "Frei"}</span>
-      </button>
-      {rental
-        ? <Button onClick={() => router.push(`/rental/${rental.id}/return`)}>Rückgabe</Button>
-        : <Button variant="fjord" onClick={() => router.push(`/rental/new?boat=${boat.id}`)}>Übergabe</Button>}
     </div>
   );
 }

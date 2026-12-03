@@ -107,22 +107,31 @@ export default function RentalDetail() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
-        <IconButton label="Zurück" onClick={() => router.push("/")}><ArrowLeft className="h-5 w-5" /></IconButton>
-        <IconButton label="Mehr" onClick={() => setMenu(true)}><MoreHorizontal className="h-5 w-5" /></IconButton>
-      </div>
-      <h1 className="truncate px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] font-extrabold leading-tight tracking-[-0.035em]">{rental.guestName || "Ohne Namen"}</h1>
-      <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">
-        {rental.boatName} · <span className={cn(rental.status === "active" && "font-semibold text-fjord")}>{STATUS_LABELS[rental.status]}</span>
-      </p>
+      {/* Wide screens: back · name · status · more in one row. */}
+      <header className="lg:flex lg:items-center lg:gap-4 lg:px-8 lg:pb-5 lg:pt-6">
+        <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7 lg:contents">
+          <IconButton label="Zurück" onClick={() => router.push("/")}><ArrowLeft className="h-5 w-5" /></IconButton>
+          <IconButton label="Mehr" onClick={() => setMenu(true)} className="lg:order-2"><MoreHorizontal className="h-5 w-5" /></IconButton>
+        </div>
+        <div className="lg:flex lg:min-w-0 lg:flex-1 lg:items-baseline lg:gap-3">
+          <h1 className="truncate px-5 pt-4 text-[32px] sm:px-8 sm:pt-6 sm:text-[40px] font-extrabold leading-tight tracking-[-0.035em] lg:p-0 lg:text-[32px]">{rental.guestName || "Ohne Namen"}</h1>
+          <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px] lg:shrink-0 lg:p-0 lg:text-[17px]">
+            {rental.boatName} · <span className={cn(rental.status === "active" && "font-semibold text-fjord")}>{STATUS_LABELS[rental.status]}</span>
+          </p>
+        </div>
+      </header>
 
-      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto px-5 pb-4 sm:grid-cols-2 sm:gap-4 sm:px-8 sm:pb-5">
+      <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-1 gap-3 overflow-y-auto px-5 pb-4 sm:grid-cols-2 sm:gap-4 sm:px-8 sm:pb-5 lg:grid-cols-3">
+        {/* Below lg the column wrappers dissolve (contents) and the groups flow in the 2-column grid. */}
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
         <Group title="Mieter" rows={[
           ["Telefon", rental.guestPhone],
           ["E-Mail", rental.guestEmail],
           ["Personen", String(rental.passengerCount)],
           ["Führerschein", licence],
         ]} />
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
         <Group title="Miete" rows={[
           ["Übergabe", formatDate(rental.checkoutDate)],
           ["Rückgabe", formatDeadline(rental.returnDate)],
@@ -136,6 +145,8 @@ export default function RentalDetail() {
             ["Zurück an Mieter", formatNok(Math.max(deposit - deduction, 0))],
           ] as [string, string][] : []),
         ]} />
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
         <Group title="Zustand" rows={[
           ["Tank Übergabe", rental.checkoutFuel || "-"],
           ["Schäden Übergabe", String(rental.checkoutDamages.length)],
@@ -145,15 +156,16 @@ export default function RentalDetail() {
           ] as [string, string][] : []),
         ]} />
         {photos.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:grid-cols-4 lg:gap-2">
             {photos.map(p => (
-              <button key={p.path} type="button" onClick={() => setLightbox(p.path)} className="glass overflow-hidden p-2 text-left">
-                <StoredImg path={p.path} className="h-24 w-full rounded-2xl bg-white object-cover" />
-                <span className="block px-1 pt-1.5 text-[14px] text-ink-2">{p.label}</span>
+              <button key={p.path} type="button" onClick={() => setLightbox(p.path)} className="glass overflow-hidden p-2 text-left lg:p-1.5">
+                <StoredImg path={p.path} className="h-24 w-full rounded-2xl bg-white object-cover lg:h-16 lg:rounded-xl" />
+                <span className="block px-1 pt-1.5 text-[14px] leading-tight text-ink-2 lg:text-[12px]">{p.label}</span>
               </button>
             ))}
           </div>
         )}
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3 px-5 pb-5 pt-1 sm:flex-nowrap sm:px-8 sm:pb-8">
