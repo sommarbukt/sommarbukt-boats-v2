@@ -343,8 +343,8 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
   };
 
   return (
-    <div className="flex flex-auto flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-2 lg:gap-6">
-      <div className="flex flex-col gap-4 sm:gap-5 lg:self-start">
+    <div className="flex flex-auto flex-col gap-4 sm:gap-5">
+      <div className="flex flex-col gap-4 sm:gap-5">
       {/* The boat is normally chosen on the overview; only ask when it wasn't. */}
       {!rental.boatId && pickable.length > 0 && (
         <Segmented

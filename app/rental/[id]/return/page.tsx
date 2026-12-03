@@ -223,7 +223,7 @@ export default function ReturnWizard() {
       )}
 
       {step === 1 && (
-        <div className="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-4 sm:gap-5">
           <div className="flex flex-col gap-4 sm:gap-5">
           <Segmented
             label="Abrechnung"

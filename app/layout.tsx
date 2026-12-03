@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans">
         <LegacyCleanup />
-        <main className="mx-auto flex h-[100dvh] max-w-3xl flex-col lg:max-w-6xl">{children}</main>
+        <main className="mx-auto flex h-[100dvh] max-w-3xl flex-col">{children}</main>
       </body>
     </html>
   );

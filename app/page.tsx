@@ -51,11 +51,10 @@ export default function Dashboard() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Wide screens: logo · title · date · actions in one row. */}
-      <header className="lg:flex lg:items-center lg:gap-4 lg:px-8 lg:pb-5 lg:pt-6">
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7 lg:contents">
+      <header>
+      <div className="flex items-center justify-between px-5 pt-5 sm:px-8 sm:pt-7">
         <img src="/brand/logo-icon.svg" alt="Sommarbukt" className="h-12 w-12" />
-        <div className="flex gap-2.5 lg:order-2">
+        <div className="flex gap-2.5">
           <IconButton label="Suchen" onClick={() => setSearch(search === null ? "" : null)}>
             {search === null ? <Search className="h-5 w-5" /> : <X className="h-5 w-5" />}
           </IconButton>
@@ -63,9 +62,9 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="lg:flex lg:flex-1 lg:items-baseline lg:gap-3">
-        <h1 className="px-5 pt-4 text-[34px] font-extrabold leading-tight tracking-[-0.035em] sm:px-8 sm:pt-6 sm:text-[44px] lg:p-0 lg:text-[34px]">Boote</h1>
-        <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px] lg:p-0 lg:text-[17px]">{today}</p>
+      <div>
+        <h1 className="px-5 pt-4 text-[34px] font-extrabold leading-tight tracking-[-0.035em] sm:px-8 sm:pt-6 sm:text-[44px]">Boote</h1>
+        <p className="px-5 pb-4 text-[16px] text-ink-2 sm:px-8 sm:pb-6 sm:text-[18px]">{today}</p>
       </div>
       </header>
 
