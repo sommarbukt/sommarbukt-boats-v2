@@ -171,6 +171,7 @@ export const SAFETY_ITEMS = [
 
 /** Empty to full, the way a fuel gauge reads. */
 export const FUEL_LEVELS = ["Leer", "1/4", "Halb", "3/4", "Voll"];
+export const FUEL_LABELS: Record<string, string> = { Leer: "Leer", "1/4": "¼", Halb: "½", "3/4": "¾", Voll: "Voll" };
 
 export const DEPOSIT_OPTIONS = ["5000 NOK", "10000 NOK"];
 export const DEDUCTION_REASONS = ["Tanken", "Schaden", "Reinigung", "Sonstiges"];

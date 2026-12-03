@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Rental, Damage, RENTAL_TERMS, SAFETY_ITEMS, DEPOSIT_OPTIONS, MAX_PASSENGERS, LICENCE_FROM_YEAR,
-  newRental, FUEL_LEVELS,
+  newRental, FUEL_LEVELS, FUEL_LABELS,
 } from "@/lib/types";
 import { saveRental, getRentals, getBoatDamages, getBoats } from "@/lib/storage";
 import { addDays, blobToBase64, cn, dayOf, escapeHtml, formatDate, formatDay, formatDeadline, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
@@ -18,7 +18,6 @@ import Sheet from "@/components/ui/sheet";
 import Button from "@/components/ui/button";
 import SignaturePad from "@/components/signature-pad";
 import DamageReport from "@/components/damage-report";
-import { FUEL_LABELS } from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
 import DayStrip from "@/components/day-strip";
 import { Check, ChevronRight, LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound, Minus, Plus, type LucideIcon } from "lucide-react";

@@ -2,12 +2,11 @@
 import { useEffect, useState, useCallback, type ReactNode } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { getRental, saveRental, getBoatDamages } from "@/lib/storage";
-import { Rental, Damage, DEDUCTION_REASONS } from "@/lib/types";
+import { Rental, Damage, DEDUCTION_REASONS, FUEL_LEVELS, FUEL_LABELS } from "@/lib/types";
 import { blobToBase64, cn, escapeHtml, formatDate, formatNok, getErrorMessage, parseNok, sanitizeFilename } from "@/lib/utils";
 import { generateReturnPDF } from "@/lib/pdf";
 import WizardShell from "@/components/wizard-shell";
 import DamageReport from "@/components/damage-report";
-import FuelGauge from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
 import Segmented, { type SegOption } from "@/components/ui/segmented";
 import { List, Row } from "@/components/ui/list";
@@ -195,7 +194,18 @@ export default function ReturnWizard() {
             options={[{ value: "yes", label: "Ja" }, { value: "no", label: "Nein" }]}
             onChange={v => { setFuelAnswer(v); update({ checkinFuel: v === "yes" ? "Voll" : "" }); }}
           >
-            {fullTank === "no" && <FuelGauge value={rental.checkinFuel} onChange={v => update({ checkinFuel: v })} />}
+            {fullTank === "no" && (
+              <Row className="py-2 sm:py-2.5">
+                <Segmented
+                  label="Tankstand"
+                  slide
+                  className="flex-1"
+                  value={rental.checkinFuel}
+                  onChange={v => update({ checkinFuel: v })}
+                  options={FUEL_LEVELS.filter(f => f !== "Voll").map(f => ({ value: f, label: FUEL_LABELS[f] }))}
+                />
+              </Row>
+            )}
           </Question>
 
           <Question
