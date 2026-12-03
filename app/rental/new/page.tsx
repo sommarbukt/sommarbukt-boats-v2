@@ -353,7 +353,7 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
         </Row>
         {editOut && (
           <div className="!border-t-0 px-4 pb-4 sm:px-5">
-            <DayStrip label="Tag der Übergabe" value={outDay} from={addDays(today, -6)} count={7} onChange={setOut} />
+            <DayStrip label="Tag der Übergabe" value={outDay} from={addDays(today, -7)} count={15} onChange={setOut} />
           </div>
         )}
         <Row label="Rückgabe">
@@ -362,8 +362,7 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
           </span>
         </Row>
         <div className="!border-t-0 px-4 pb-4 sm:px-5">
-          {/* A boat is out for at most 7 days: one row is enough. */}
-          <DayStrip label="Tag der Rückgabe" value={backDay} from={addDays(outDay, 1)} count={7} onChange={day => update({ returnDate: `${day}T${RETURN_BY}` })} />
+          <DayStrip label="Tag der Rückgabe" value={backDay} from={addDays(outDay, 1)} count={14} onChange={day => update({ returnDate: `${day}T${RETURN_BY}` })} />
         </div>
       </List>
       </div>
