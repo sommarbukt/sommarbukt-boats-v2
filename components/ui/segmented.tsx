@@ -1,14 +1,32 @@
 "use client";
-import { ReactNode } from "react";
+import { ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SegOption { value: string; label: ReactNode; sub?: string; disabled?: boolean }
 
-export default function Segmented({ options, value, onChange, label, className, compact }: {
-  options: SegOption[]; value: string; onChange: (v: string) => void; label: string; className?: string; compact?: boolean;
+/** `slide`: drag a finger across and the choice snaps to the option under it (like a slider). */
+export default function Segmented({ options, value, onChange, label, className, compact, slide }: {
+  options: SegOption[]; value: string; onChange: (v: string) => void; label: string; className?: string; compact?: boolean; slide?: boolean;
 }) {
+  const dragging = useRef(false);
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLButtonElement>('[role="radio"]');
+    const v = el?.dataset.value;
+    if (el && v !== undefined && v !== value && !el.disabled && e.currentTarget.contains(el)) onChange(v);
+  };
+  const stop = () => { dragging.current = false; };
+
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex gap-1 rounded-2xl bg-ink/[.06] p-1", className)}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn("flex gap-1 rounded-2xl bg-ink/[.06] p-1", slide && "touch-pan-y select-none", className)}
+      {...(slide && {
+        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => { dragging.current = true; pick(e); },
+        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => dragging.current && pick(e),
+        onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+      })}
+    >
       {options.map(o => {
         const on = o.value === value;
         return (
@@ -17,6 +35,7 @@ export default function Segmented({ options, value, onChange, label, className, 
             type="button"
             role="radio"
             aria-checked={on}
+            data-value={o.value}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
             className={cn(

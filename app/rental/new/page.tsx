@@ -241,6 +241,7 @@ export default function RentalWizard() {
               <span className="w-14 shrink-0 text-[18px] font-bold tracking-tight sm:w-20 sm:text-[21px]">Tank</span>
               <Segmented
                 label="Tankstand"
+                slide
                 className="flex-1"
                 value={rental.checkoutFuel}
                 onChange={v => update({ checkoutFuel: v })}
