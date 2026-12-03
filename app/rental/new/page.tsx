@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Rental, Damage, RENTAL_TERMS, SAFETY_ITEMS, DEPOSIT_OPTIONS, MAX_PASSENGERS, LICENCE_FROM_YEAR,
-  newRental,
+  newRental, FUEL_LEVELS,
 } from "@/lib/types";
 import { saveRental, getRentals, getBoatDamages, getBoats } from "@/lib/storage";
 import { addDays, blobToBase64, cn, dayOf, escapeHtml, formatDate, formatDay, formatDeadline, formatNok, getErrorMessage, isValidBirthYear, isValidEmail, parseNok, sanitizeFilename } from "@/lib/utils";
@@ -18,7 +18,7 @@ import Sheet from "@/components/ui/sheet";
 import Button from "@/components/ui/button";
 import SignaturePad from "@/components/signature-pad";
 import DamageReport from "@/components/damage-report";
-import FuelGauge from "@/components/fuel-gauge";
+import { FUEL_LABELS } from "@/components/fuel-gauge";
 import DoneScreen from "@/components/done-screen";
 import DayStrip from "@/components/day-strip";
 import { Check, ChevronRight, LifeBuoy, Anchor, FireExtinguisher, BriefcaseMedical, Wind, KeyRound, Minus, Plus, type LucideIcon } from "lucide-react";
@@ -235,14 +235,27 @@ export default function RentalWizard() {
       {step === 0 && <StepGuest rental={rental} update={update} licenceNeeded={licenceNeeded} />}
       {step === 1 && <StepSafety rental={rental} update={update} boats={boats} />}
       {step === 2 && (
-        <DamageReport
-          existingDamages={boatDamages}
-          boatId={rental.boatId}
-          damages={rental.checkoutDamages}
-          onChange={damages => update({ checkoutDamages: damages })}
-          onRepaired={refreshBoatDamages}
-          aside={<FuelGauge value={rental.checkoutFuel} onChange={v => update({ checkoutFuel: v })} />}
-        />
+        <>
+          <List>
+            <Row className="py-2 sm:py-2.5">
+              <span className="w-14 shrink-0 text-[18px] font-bold tracking-tight sm:w-20 sm:text-[21px]">Tank</span>
+              <Segmented
+                label="Tankstand"
+                className="flex-1"
+                value={rental.checkoutFuel}
+                onChange={v => update({ checkoutFuel: v })}
+                options={FUEL_LEVELS.map(f => ({ value: f, label: FUEL_LABELS[f] }))}
+              />
+            </Row>
+          </List>
+          <DamageReport
+            existingDamages={boatDamages}
+            boatId={rental.boatId}
+            damages={rental.checkoutDamages}
+            onChange={damages => update({ checkoutDamages: damages })}
+            onRepaired={refreshBoatDamages}
+          />
+        </>
       )}
       {step === 3 && <StepContract rental={rental} update={update} signatureDataUrl={signatureDataUrl} setSignatureDataUrl={setSignatureDataUrl} />}
     </WizardShell>

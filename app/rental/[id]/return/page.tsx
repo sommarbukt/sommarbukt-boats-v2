@@ -195,7 +195,7 @@ export default function ReturnWizard() {
             options={[{ value: "yes", label: "Ja" }, { value: "no", label: "Nein" }]}
             onChange={v => { setFuelAnswer(v); update({ checkinFuel: v === "yes" ? "Voll" : "" }); }}
           >
-            {fullTank === "no" && <FuelGauge bare value={rental.checkinFuel} onChange={v => update({ checkinFuel: v })} />}
+            {fullTank === "no" && <FuelGauge value={rental.checkinFuel} onChange={v => update({ checkinFuel: v })} />}
           </Question>
 
           <Question

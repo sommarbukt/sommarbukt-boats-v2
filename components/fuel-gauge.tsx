@@ -1,19 +1,17 @@
 "use client";
 import { useRef } from "react";
 import { FUEL_LEVELS } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 // Dial geometry (viewBox 240×140): half circle around (CX, CY), Leer on the left, Voll on the right.
 const CX = 120, CY = 124, R = 100, ARC = Math.PI * R;
-const LABELS: Record<string, string> = { Leer: "Leer", "1/4": "¼", Halb: "½", "3/4": "¾", Voll: "Voll" };
+export const FUEL_LABELS: Record<string, string> = { Leer: "Leer", "1/4": "¼", Halb: "½", "3/4": "¾", Voll: "Voll" };
 const point = (idx: number, r: number) => {
   const a = Math.PI - (idx / 4) * Math.PI;
   return { x: CX + r * Math.cos(a), y: CY - r * Math.sin(a) };
 };
 
-/** A car-style fuel dial: drag or tap the arc, it snaps to quarters (0, 25, 50, 75, 100 %). */
-/** `bare`: no card and no "Tank" label, for use inside a card that already asks about the tank. */
-export default function FuelGauge({ value, onChange, bare }: { value: string; onChange: (v: string) => void; bare?: boolean }) {
+/** A car-style fuel dial, drawn bare to sit inside a card: drag or tap the arc, it snaps to quarters (0, 25, 50, 75, 100 %). */
+export default function FuelGauge({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const ref = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const idx = FUEL_LEVELS.indexOf(value);
@@ -37,8 +35,7 @@ export default function FuelGauge({ value, onChange, bare }: { value: string; on
   const tip = point(Math.max(idx, 0), R - 24);
 
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-1", bare ? "py-4" : "glass px-5 py-4")}>
-      {!bare && <span className="self-start text-[13px] font-semibold tracking-wide text-ink-2">TANK</span>}
+    <div className="flex flex-col items-center justify-center gap-1 py-4">
       <svg
         ref={ref}
         viewBox="0 0 240 140"
@@ -82,7 +79,7 @@ export default function FuelGauge({ value, onChange, bare }: { value: string; on
       <div className="flex w-full max-w-[260px] justify-between px-1 text-[13px] font-bold text-ink-3">
         <span>Leer</span><span>½</span><span>Voll</span>
       </div>
-      <span className="text-[26px] font-extrabold tracking-[-0.03em]">{idx < 0 ? <span className="text-[18px] font-semibold text-ink-3">Zum Einstellen ziehen</span> : LABELS[value]}</span>
+      <span className="text-[26px] font-extrabold tracking-[-0.03em]">{idx < 0 ? <span className="text-[18px] font-semibold text-ink-3">Zum Einstellen ziehen</span> : FUEL_LABELS[value]}</span>
     </div>
   );
 }
