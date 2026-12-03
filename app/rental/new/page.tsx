@@ -381,8 +381,8 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
       </List>
       </div>
 
-      {/* Grows into free space but is never shorter than its tiles; layout comes from .tile (container query). */}
-      <div className="tile-grid grid flex-auto auto-rows-fr grid-cols-2 gap-3 sm:gap-4">
+      {/* Phones: one iOS-style list. Wider: two columns of tiles that grow into free space. */}
+      <div className="glass grid divide-y divide-ink/[.07] sm:flex-auto sm:auto-rows-fr sm:grid-cols-2 sm:gap-4 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none sm:backdrop-blur-none">
         {SAFETY_ITEMS.map((item, i) => {
           const on = !!rental.safetyChecklist[item];
           const Icon = SAFETY_ICONS[i] ?? Check;
@@ -393,15 +393,16 @@ function StepSafety({ rental, update, boats }: { rental: Rental; update: (p: Par
               role="checkbox"
               aria-checked={on}
               onClick={() => toggle(item)}
-              className={cn("tile rounded-3xl text-left font-semibold leading-snug transition active:scale-[0.98]", on ? "bg-navy text-white shadow-lift" : "glass text-ink")}
+              className={cn(
+                "flex min-h-[48px] items-center gap-3 px-4 py-2 text-left text-[16px] font-semibold leading-snug transition sm:gap-4 sm:rounded-3xl sm:px-5 sm:py-4 sm:text-[19px] sm:active:scale-[0.98]",
+                on ? "sm:bg-navy sm:text-white sm:shadow-lift" : "sm:glass"
+              )}
             >
-              <span className="tile-head">
-                <Icon className={cn("tile-icon h-8 w-8 shrink-0", !on && "text-fjord")} strokeWidth={1.8} />
-                <span className={cn("tile-check grid h-8 w-8 shrink-0 place-items-center rounded-full transition", on ? "bg-white text-navy" : "border-2 border-ink/15")}>
-                  {on && <Check className="h-5 w-5" strokeWidth={3} />}
-                </span>
+              <Icon className={cn("h-6 w-6 shrink-0 text-fjord sm:h-10 sm:w-10", on && "sm:text-white")} strokeWidth={1.8} />
+              <span className="min-w-0 flex-1 [hyphens:manual]">{tileLabel(item)}</span>
+              <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-full transition sm:h-8 sm:w-8", on ? "bg-navy text-white sm:bg-white sm:text-navy" : "border-2 border-ink/15")}>
+                {on && <Check className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={3} />}
               </span>
-              <span className="tile-label">{tileLabel(item)}</span>
             </button>
           );
         })}
