@@ -133,10 +133,10 @@ function BoatRow({ boat, rental, first }: { boat: Boat; rental?: Rental; first: 
   const surname = rental?.guestName.trim().split(/\s+/).pop() ?? "";
   return (
     <div className="flex items-center gap-3 pl-4 sm:gap-4 sm:pl-6">
-      {/* iOS-settings-style icon; its colour carries the state. */}
+      {/* iOS-settings-style icon: light while the boat is at the dock, filled while it's out. */}
       <span className={cn(
-        "grid h-11 w-11 shrink-0 place-items-center rounded-xl [@media(max-width:359px)]:h-9 [@media(max-width:359px)]:w-9 [@media(max-width:359px)]:rounded-[10px] bg-gradient-to-br text-white sm:h-[52px] sm:w-[52px] sm:rounded-[14px]",
-        !rental ? "from-[#34B36B] to-ok" : overdue ? "from-[#E07A2E] to-warn" : "from-[#4A7DB0] to-fjord"
+        "grid h-11 w-11 shrink-0 place-items-center rounded-xl [@media(max-width:359px)]:h-9 [@media(max-width:359px)]:w-9 [@media(max-width:359px)]:rounded-[10px] sm:h-[52px] sm:w-[52px] sm:rounded-[14px]",
+        !rental ? "bg-fjord/[.12] text-fjord" : cn("bg-gradient-to-br text-white", overdue ? "from-[#E07A2E] to-warn" : "from-[#4A7DB0] to-fjord")
       )}>
         <Sailboat className="h-6 w-6 [@media(max-width:359px)]:h-5 [@media(max-width:359px)]:w-5 sm:h-7 sm:w-7" strokeWidth={2} />
       </span>
@@ -159,7 +159,7 @@ function BoatRow({ boat, rental, first }: { boat: Boat; rental?: Rental; first: 
           onClick={() => router.push(rental ? `/rental/${rental.id}/return` : `/rental/new?boat=${boat.id}`)}
           className={cn(
             "shrink-0 rounded-full px-3.5 py-2 text-[15px] font-semibold active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]",
-            overdue ? "bg-warn/[.12] text-warn" : "bg-fjord/[.12] text-fjord"
+            !rental ? "bg-fjord/[.12] text-fjord" : overdue ? "bg-warn text-white" : "bg-fjord text-white"
           )}
         >
           {rental ? "Rückgabe" : "Übergabe"}
