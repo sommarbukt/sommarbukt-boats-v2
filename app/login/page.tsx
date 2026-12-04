@@ -40,11 +40,11 @@ export default function LoginPage() {
         </div>
       </div>
       <List>
-        <Row label="E-Mail" htmlFor="l-mail">
-          <input id="l-mail" className="row-input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} />
+        <Row>
+          <input aria-label="E-Mail" placeholder="E-Mail" className="row-input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} />
         </Row>
-        <Row label="Passwort" htmlFor="l-pass">
-          <input id="l-pass" className="row-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
+        <Row>
+          <input aria-label="Passwort" placeholder="Passwort" className="row-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
         </Row>
       </List>
       {error && <p className="text-center text-[16px] text-danger" role="alert">{error}</p>}
