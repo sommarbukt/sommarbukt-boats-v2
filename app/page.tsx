@@ -6,7 +6,7 @@ import { Boat, Rental } from "@/lib/types";
 import { cn, dayOf, formatDay, formatNok, formatShortDate, getErrorMessage, parseNok } from "@/lib/utils";
 import { IconButton } from "@/components/ui/button";
 import Sheet from "@/components/ui/sheet";
-import { ChevronRight, LogOut, MoreHorizontal, Search, Settings, X } from "lucide-react";
+import { ChevronRight, LogOut, MoreHorizontal, Sailboat, Search, Settings, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Dashboard() {
@@ -72,10 +72,10 @@ export default function Dashboard() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5 sm:gap-5 sm:px-8 sm:pb-8 [&>*]:shrink-0">
         {search === null && (
           /* One quiet list on every screen, like iOS settings. */
-          <div className="glass divide-y divide-ink/[.07] overflow-hidden">
-            {loading && <div className="h-[200px] animate-pulse sm:h-[252px]" />}
-            {boats.map(b => (
-              <BoatRow key={b.id} boat={b} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
+          <div className="glass overflow-hidden">
+            {loading && <div className="h-[216px] animate-pulse sm:h-[252px]" />}
+            {boats.map((b, i) => (
+              <BoatRow key={b.id} boat={b} first={i === 0} rental={rentals.find(r => r.status === "active" && r.boatId === b.id)} />
             ))}
           </div>
         )}
@@ -127,34 +127,44 @@ function boatState(rental?: Rental) {
   return { overdue, time: rental?.returnDate ? formatDay(dayOf(rental.returnDate)) : "" };
 }
 
-function BoatRow({ boat, rental }: { boat: Boat; rental?: Rental }) {
+function BoatRow({ boat, rental, first }: { boat: Boat; rental?: Rental; first: boolean }) {
   const router = useRouter();
   const { overdue, time } = boatState(rental);
   const surname = rental?.guestName.trim().split(/\s+/).pop() ?? "";
   return (
-    <div className="flex min-h-[66px] items-center gap-3 px-4 sm:min-h-[84px] sm:gap-4 sm:px-6">
-      <span className={cn("h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5", !rental ? "bg-ok" : overdue ? "bg-warn" : "bg-fjord")} />
-      <button
-        type="button"
-        className="min-w-0 flex-1 text-left"
-        onClick={() => rental && router.push(`/rental/${rental.id}`)}
-        disabled={!rental}
-        aria-label={rental ? `${boat.name}: Miete von ${rental.guestName} öffnen` : undefined}
-      >
-        <span className="block truncate text-[17px] font-bold sm:text-[21px] sm:tracking-tight">{boat.name}</span>
-        <span className={cn("block truncate text-[14px] sm:text-[16px]", !rental ? "font-medium text-ok" : overdue ? "font-medium text-warn" : "text-ink-2")}>
-          {!rental ? "Frei · am Steg" : `${surname} · ${overdue ? "überfällig seit" : "bis"} ${time}`}
-        </span>
-      </button>
-      {rental ? (
-        <button type="button" onClick={() => router.push(`/rental/${rental.id}/return`)} className="shrink-0 rounded-full bg-navy/[.08] px-3.5 py-2 text-[15px] font-semibold text-navy active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]">
-          Rückgabe
+    <div className="flex items-center gap-3 pl-4 sm:gap-4 sm:pl-6">
+      {/* iOS-settings-style icon; its colour carries the state. */}
+      <span className={cn(
+        "grid h-11 w-11 shrink-0 place-items-center rounded-xl [@media(max-width:359px)]:h-9 [@media(max-width:359px)]:w-9 [@media(max-width:359px)]:rounded-[10px] bg-gradient-to-br text-white sm:h-[52px] sm:w-[52px] sm:rounded-[14px]",
+        !rental ? "from-[#34B36B] to-ok" : overdue ? "from-[#E07A2E] to-warn" : "from-[#4A7DB0] to-fjord"
+      )}>
+        <Sailboat className="h-6 w-6 [@media(max-width:359px)]:h-5 [@media(max-width:359px)]:w-5 sm:h-7 sm:w-7" strokeWidth={2} />
+      </span>
+      {/* Separator starts after the icon, like iOS lists. */}
+      <div className={cn("flex min-h-[72px] min-w-0 flex-1 items-center gap-3 pr-4 sm:min-h-[84px] sm:gap-4 sm:pr-6", !first && "border-t border-ink/[.07]")}>
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left"
+          onClick={() => rental && router.push(`/rental/${rental.id}`)}
+          disabled={!rental}
+          aria-label={rental ? `${boat.name}: Miete von ${rental.guestName} öffnen` : undefined}
+        >
+          <span className="block truncate text-[17px] font-bold sm:text-[21px] sm:tracking-tight">{boat.name}</span>
+          <span className={cn("block truncate text-[14px] sm:text-[16px]", overdue ? "font-semibold text-warn" : "text-ink-2")}>
+            {!rental ? "Frei · am Steg" : `${surname} · ${overdue ? "überfällig seit" : "bis"} ${time}`}
+          </span>
         </button>
-      ) : (
-        <button type="button" onClick={() => router.push(`/rental/new?boat=${boat.id}`)} className="shrink-0 rounded-full bg-fjord px-3.5 py-2 text-[15px] font-semibold text-white active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]">
-          Übergabe
+        <button
+          type="button"
+          onClick={() => router.push(rental ? `/rental/${rental.id}/return` : `/rental/new?boat=${boat.id}`)}
+          className={cn(
+            "shrink-0 rounded-full px-3.5 py-2 text-[15px] font-semibold active:scale-95 sm:px-5 sm:py-3 sm:text-[17px]",
+            overdue ? "bg-warn/[.12] text-warn" : "bg-fjord/[.12] text-fjord"
+          )}
+        >
+          {rental ? "Rückgabe" : "Übergabe"}
         </button>
-      )}
+      </div>
     </div>
   );
 }
