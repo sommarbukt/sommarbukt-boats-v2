@@ -92,7 +92,8 @@ function drawImage(doc: jsPDF, data: string, fmt: "JPEG" | "PNG", x: number, y: 
   };
   if (!data) { placeholder(); return; }
   try {
-    doc.addImage(data, fmt, x, y, w, h);
+    // Without a compression mode jsPDF stores transparent PNGs (the signature) as raw pixels: a 10 KB signature became 4 MB.
+    doc.addImage(data, fmt, x, y, w, h, undefined, "FAST");
   } catch {
     placeholder();
   }
